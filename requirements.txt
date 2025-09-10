@@ -1,0 +1,6 @@
+pybullet>=3.2.5
+PyKDL>=1.5.1
+urdf_parser_py>=0.0.4
+numpy>=1.21.0
+scipy>=1.7.0
+matplotlib>=3.5.0
