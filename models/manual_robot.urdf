@@ -55,7 +55,7 @@ Link masses decrease gradually from base to end effector, following robot arm de
     <visual>
       <origin xyz="0 0 0" rpy="0 0 0"/>  <!-- Mesh position and rotation relative to link coordinate system -->
       <geometry>
-        <mesh filename="meshes/link_0.stl" scale="0.2 0.2 0.2"/>  <!-- Use 0.2x scaled mesh size -->
+        <mesh filename="link_0.stl" scale="0.2 0.2 0.2"/>  <!-- Use 0.2x scaled mesh size -->
       </geometry>
       <material name="orange"/>  <!-- Use orange material -->
     </visual>
@@ -64,7 +64,7 @@ Link masses decrease gradually from base to end effector, following robot arm de
     <collision>
       <origin xyz="0 0 0" rpy="0 0 0"/>
       <geometry>
-        <mesh filename="meshes/link_0.stl" scale="0.2 0.2 0.2"/>  <!-- Use 0.2x scaled mesh size -->
+        <mesh filename="link_0.stl" scale="0.2 0.2 0.2"/>  <!-- Use 0.2x scaled mesh size -->
       </geometry>
     </collision>
     
@@ -118,7 +118,7 @@ Link masses decrease gradually from base to end effector, following robot arm de
     <visual>
       <origin xyz="0 0 0" rpy="0 0 0"/>  <!-- If mesh direction is wrong, can adjust rpy -->
       <geometry>
-        <mesh filename="meshes/link_1.stl" scale="0.2 0.2 0.2"/>  <!-- Use 0.2x scaled mesh size -->
+        <mesh filename="link_1.stl" scale="0.2 0.2 0.2"/>  <!-- Use 0.2x scaled mesh size -->
       </geometry>
       <material name="blue"/>  <!-- Use blue material -->
     </visual>
@@ -126,7 +126,7 @@ Link masses decrease gradually from base to end effector, following robot arm de
     <collision>
       <origin xyz="0 0 0" rpy="0 0 0"/>
       <geometry>
-        <mesh filename="meshes/link_1.stl" scale="0.2 0.2 0.2"/>  <!-- Use 0.2x scaled mesh size -->
+        <mesh filename="link_1.stl" scale="0.2 0.2 0.2"/>  <!-- Use 0.2x scaled mesh size -->
       </geometry>
     </collision>
     
@@ -179,7 +179,7 @@ Link masses decrease gradually from base to end effector, following robot arm de
       <!-- rpy="0 1.57 0" rotate 90 degrees around Y-axis -->
       <!-- rpy="0 0 1.57" rotate 90 degrees around Z-axis -->
       <geometry>
-        <mesh filename="meshes/link_2.stl" scale="0.2 0.2 0.2"/>  <!-- Use 0.2x scaled mesh size -->
+        <mesh filename="link_2.stl" scale="0.2 0.2 0.2"/>  <!-- Use 0.2x scaled mesh size -->
       </geometry>
       <material name="orange"/>
     </visual>
@@ -187,7 +187,7 @@ Link masses decrease gradually from base to end effector, following robot arm de
     <collision>
       <origin xyz="0 0 0" rpy="0 0 0"/>
       <geometry>
-        <mesh filename="meshes/link_2.stl" scale="0.2 0.2 0.2"/>  <!-- Use 0.2x scaled mesh size -->
+        <mesh filename="link_2.stl" scale="0.2 0.2 0.2"/>  <!-- Use 0.2x scaled mesh size -->
       </geometry>
     </collision>
     
@@ -235,7 +235,7 @@ Link masses decrease gradually from base to end effector, following robot arm de
     <visual>
       <origin xyz="0 0 0" rpy="0 0 0"/>
       <geometry>
-        <mesh filename="meshes/link_3.stl" scale="0.2 0.2 0.2"/>  <!-- Use original mesh size -->
+        <mesh filename="link_3.stl" scale="0.2 0.2 0.2"/>  <!-- Use original mesh size -->
       </geometry>
       <material name="blue"/>
     </visual>
@@ -243,7 +243,7 @@ Link masses decrease gradually from base to end effector, following robot arm de
     <collision>
       <origin xyz="0 0 0" rpy="0 0 0"/>
       <geometry>
-        <mesh filename="meshes/link_3.stl" scale="0.2 0.2 0.2"/>  <!-- Use original mesh size -->
+        <mesh filename="link_3.stl" scale="0.2 0.2 0.2"/>  <!-- Use original mesh size -->
       </geometry>
     </collision>
     
@@ -287,7 +287,7 @@ Link masses decrease gradually from base to end effector, following robot arm de
     <visual>
       <origin xyz="0 0 0" rpy="0 0 0"/>
       <geometry>
-        <mesh filename="meshes/link_4.stl" scale="0.2 0.2 0.2"/>  <!-- Use original mesh size -->
+        <mesh filename="link_4.stl" scale="0.2 0.2 0.2"/>  <!-- Use original mesh size -->
       </geometry>
       <material name="orange"/>
     </visual>
@@ -295,7 +295,7 @@ Link masses decrease gradually from base to end effector, following robot arm de
     <collision>
       <origin xyz="0 0 0" rpy="0 0 0"/>
       <geometry>
-        <mesh filename="meshes/link_4.stl" scale="0.2 0.2 0.2"/>  <!-- Use original mesh size -->
+        <mesh filename="link_4.stl" scale="0.2 0.2 0.2"/>  <!-- Use original mesh size -->
       </geometry>
     </collision>
     
@@ -327,14 +327,14 @@ Link masses decrease gradually from base to end effector, following robot arm de
     <visual>
       <origin xyz="0 0 0" rpy="0 0 0"/>  <!-- If need to adjust mesh direction, modify rpy -->
       <geometry>
-        <mesh filename="meshes/link_5.stl" scale="0.2 0.2 0.2"/>  <!-- Use original mesh size -->
+        <mesh filename="link_5.stl" scale="0.2 0.2 0.2"/>  <!-- Use original mesh size -->
       </geometry>
       <material name="blue"/>
     </visual>
     <collision>
       <origin xyz="0 0 0" rpy="0 0 0"/>
       <geometry>
-        <mesh filename="meshes/link_5.stl" scale="0.2 0.2 0.2"/>  <!-- Use original mesh size -->
+        <mesh filename="link_5.stl" scale="0.2 0.2 0.2"/>  <!-- Use original mesh size -->
       </geometry>
     </collision>
     <inertial>
@@ -358,14 +358,14 @@ Link masses decrease gradually from base to end effector, following robot arm de
     <visual>
       <origin xyz="0 0 0" rpy="0 0 0"/>
       <geometry>
-        <mesh filename="meshes/link_6.stl" scale="0.2 0.2 0.2"/>  <!-- Use original mesh size -->
+        <mesh filename="link_6.stl" scale="0.2 0.2 0.2"/>  <!-- Use original mesh size -->
       </geometry>
       <material name="orange"/>
     </visual>
     <collision>
       <origin xyz="0 0 0" rpy="0 0 0"/>
       <geometry>
-        <mesh filename="meshes/link_6.stl" scale="0.2 0.2 0.2"/>  <!-- Use original mesh size -->
+        <mesh filename="link_6.stl" scale="0.2 0.2 0.2"/>  <!-- Use original mesh size -->
       </geometry>
     </collision>
     <inertial>
@@ -389,14 +389,14 @@ Link masses decrease gradually from base to end effector, following robot arm de
     <visual>
       <origin xyz="0 0 0" rpy="0 0 0"/>
       <geometry>
-        <mesh filename="meshes/link_7.stl" scale="0.2 0.2 0.2"/>  <!-- Use original mesh size -->
+        <mesh filename="link_7.stl" scale="0.2 0.2 0.2"/>  <!-- Use original mesh size -->
       </geometry>
       <material name="blue"/>
     </visual>
     <collision>
       <origin xyz="0 0 0" rpy="0 0 0"/>
       <geometry>
-        <mesh filename="meshes/link_7.stl" scale="0.2 0.2 0.2"/>  <!-- Use original mesh size -->
+        <mesh filename="link_7.stl" scale="0.2 0.2 0.2"/>  <!-- Use original mesh size -->
       </geometry>
     </collision>
     <inertial>
@@ -420,14 +420,14 @@ Link masses decrease gradually from base to end effector, following robot arm de
     <visual>
       <origin xyz="0 0 0" rpy="0 0 0"/>
       <geometry>
-        <mesh filename="meshes/link_8.stl" scale="0.2 0.2 0.2"/>  <!-- Use original mesh size -->
+        <mesh filename="link_8.stl" scale="0.2 0.2 0.2"/>  <!-- Use original mesh size -->
       </geometry>
       <material name="orange"/>
     </visual>
     <collision>
       <origin xyz="0 0 0" rpy="0 0 0"/>
       <geometry>
-        <mesh filename="meshes/link_8.stl" scale="0.2 0.2 0.2"/>  <!-- Use original mesh size -->
+        <mesh filename="link_8.stl" scale="0.2 0.2 0.2"/>  <!-- Use original mesh size -->
       </geometry>
     </collision>
     <inertial>
@@ -457,14 +457,14 @@ Link masses decrease gradually from base to end effector, following robot arm de
     <visual>
       <origin xyz="0 0 0" rpy="0 0 0"/>
       <geometry>
-        <mesh filename="meshes/link_9.stl" scale="0.2 0.2 0.2"/>  <!-- Use original mesh size -->
+        <mesh filename="link_9.stl" scale="0.2 0.2 0.2"/>  <!-- Use original mesh size -->
       </geometry>
       <material name="blue"/>
     </visual>
     <collision>
       <origin xyz="0 0 0" rpy="0 0 0"/>
       <geometry>
-        <mesh filename="meshes/link_9.stl" scale="0.2 0.2 0.2"/>  <!-- Use original mesh size -->
+        <mesh filename="link_9.stl" scale="0.2 0.2 0.2"/>  <!-- Use original mesh size -->
       </geometry>
     </collision>
     <inertial>
