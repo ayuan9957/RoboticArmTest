@@ -17,12 +17,12 @@ import os
 class KinematicsEngine:
     """KDL-based kinematics engine for robot arm calculations"""
     
-    def __init__(self, urdf_path: str, base_link: str, end_link: str, 
-                 base_position: List[float] = None, base_orientation: List[float] = None):
+    def __init__(self, urdf_path: str, base_position: List[float] = None, 
+                 base_orientation: List[float] = None):
         """Initialize KDL kinematics engine from URDF file"""
         self.urdf_path = urdf_path
-        self.base_link = base_link
-        self.end_link = end_link
+        self.base_link: Optional[str] = None
+        self.end_link: Optional[str] = None
         
         # Base coordinate transformation (base pose in world frame)
         self.base_position = base_position if base_position else [0.0, 0.0, 0.0]
@@ -41,11 +41,57 @@ class KinematicsEngine:
         self._build_kdl_chain()
         self._create_solvers()
     
+    def _auto_detect_kinematic_chain(self, robot: URDF) -> Tuple[str, str]:
+        """Automatically detect kinematic chain start and end from URDF"""
+        # Find root link (link with no parent)
+        base_link = self._find_root_link(robot)
+        
+        # Find end link (end of linear chain from base)
+        end_link = self._find_end_link(robot, base_link)
+        
+        return base_link, end_link
+    
+    def _find_root_link(self, robot: URDF) -> str:
+        """Find the root link (link with no parent joint)"""
+        all_children = {joint.child for joint in robot.joints}
+        all_links = {link.name for link in robot.links}
+        
+        # Root links exist in links but are not children of any joint
+        root_links = all_links - all_children
+        
+        if len(root_links) != 1:
+            raise RuntimeError(f"Expected exactly 1 root link, found {len(root_links)}: {root_links}")
+        
+        return list(root_links)[0]
+    
+    def _find_end_link(self, robot: URDF, base_link: str) -> str:
+        """Find the end link of linear chain starting from base_link"""
+        # Build parent->children mapping
+        children_map = {}
+        for joint in robot.joints:
+            if joint.parent not in children_map:
+                children_map[joint.parent] = []
+            children_map[joint.parent].append(joint.child)
+        
+        # Follow linear chain to find end
+        current = base_link
+        while current in children_map:
+            children = children_map[current]
+            if len(children) != 1:
+                # If branching or no children, current is the end
+                break
+            current = children[0]
+        
+        return current
+    
     def _build_kdl_chain(self) -> None:
         """Build KDL chain from URDF file"""
         try:
             # Parse URDF
             robot = URDF.from_xml_file(self.urdf_path)
+            
+            # Auto-detect kinematic chain
+            self.base_link, self.end_link = self._auto_detect_kinematic_chain(robot)
             
             # Build chain from base to end effector
             self.chain = self._urdf_to_kdl_chain(robot, self.base_link, self.end_link)
@@ -145,7 +191,7 @@ class KinematicsEngine:
                                  else kdl.Joint.TransX)
         else:
             # Fixed joint
-            kdl_joint = kdl.Joint(joint.name, kdl.Joint.None)
+            kdl_joint = kdl.Joint(joint.name, kdl.Joint.Fixed)
         
         return kdl.Segment(joint.child, kdl_joint, frame)
     
@@ -339,9 +385,4 @@ def create_kinematics_engine(config_loader) -> KinematicsEngine:
     base_position = robot_config.get('base_position', [0.0, 0.0, 0.0])
     base_orientation = robot_config.get('base_orientation', [0.0, 0.0, 0.0])
     
-    # Get link names from config or use defaults
-    kinematics_config = robot_config.get('kinematics', {})
-    base_link = kinematics_config.get('base_link', 'base_link')
-    end_link = kinematics_config.get('end_link', 'link_9')
-    
-    return KinematicsEngine(urdf_path, base_link, end_link, base_position, base_orientation)
+    return KinematicsEngine(urdf_path, base_position, base_orientation)

@@ -12,7 +12,7 @@ import os
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
 from src.config_loader import ConfigLoader
-from src.robot.robot_loader import RobotLoader
+from src.robot.arm_controller import create_arm_controller
 from src.simulation.environment import Environment
 from src.gui.config_window import ConfigWindow
 
@@ -28,7 +28,7 @@ class MainWindow:
         # Simulation components
         self.physics_client = None
         self.config_loader = None
-        self.robot_loader = None
+        self.arm_controller = None
         self.environment = None
         self.config_window = None
         
@@ -192,9 +192,8 @@ class MainWindow:
             self.environment.setup_environment()
             self.env_status.config(text="Loaded", fg="green")
             
-            # Load robot
-            self.robot_loader = RobotLoader(self.config_loader, self.physics_client)
-            self.robot_loader.load_robot()
+            # Initialize arm controller
+            self.arm_controller = create_arm_controller(self.config_loader, self.physics_client)
             self.robot_status.config(text="Loaded", fg="green")
             
             self.update_status("System ready")
@@ -219,14 +218,13 @@ class MainWindow:
         try:
             # Save current robot state if exists
             robot_state = None
-            if self.robot_loader and self.robot_loader.robot_id is not None:
-                robot_state = self.robot_loader.get_joint_states()
+            if self.arm_controller and self.arm_controller.is_initialized:
+                robot_state = self.arm_controller.get_current_joint_states()
             
             # Clear current environment
             if self.environment:
                 self.environment.cleanup()
-            if self.robot_loader and self.robot_loader.robot_id is not None:
-                p.removeBody(self.robot_loader.robot_id, physicsClientId=self.physics_client)
+            # Note: Robot cleanup is handled by ArmController internally
             
             # Create new ConfigLoader with updated configuration
             self.config_loader = ConfigLoader()
@@ -237,15 +235,14 @@ class MainWindow:
             self.environment = Environment(self.config_loader, self.physics_client)
             self.environment.setup_environment()
             
-            # Reload robot
-            self.robot_loader = RobotLoader(self.config_loader, self.physics_client)
-            self.robot_loader.load_robot()
+            # Recreate arm controller
+            self.arm_controller = create_arm_controller(self.config_loader, self.physics_client)
             
             # Restore robot state if available
             if robot_state:
                 try:
                     positions = [state['position'] for state in robot_state.values()]
-                    self.robot_loader.set_joint_positions(positions)
+                    self.arm_controller.move_to_joint_positions(positions)
                 except Exception:
                     # State restoration failed, continue with defaults
                     pass
@@ -304,9 +301,9 @@ class MainWindow:
     def reset_environment(self):
         """Reset environment to initial state"""
         try:
-            # Reset robot
-            if self.robot_loader:
-                self.robot_loader.reset_robot()
+            # Reset robot to home position
+            if self.arm_controller and self.arm_controller.is_initialized:
+                self.arm_controller.reset_to_home_position()
             
             # Reset environment objects
             if self.environment:
@@ -330,33 +327,50 @@ class MainWindow:
             point_a = task_points['point_A']['position']
             point_b = task_points['point_B']['position']
             
-            # Perform reachability check
+            # Perform reachability check - this will expose the KDL problem
             self._check_reachability(point_a, point_b)
             
         except Exception as e:
-            self.update_status(f"Reachability test failed: {e}")
-            raise
+            import traceback
+            error_msg = f"Reachability test failed: {str(e)}"
+            self.update_status(error_msg)
+            print(f"ERROR: {error_msg}")
+            print("Full traceback:")
+            traceback.print_exc()
     
     def _check_reachability(self, point_a, point_b):
-        """Check if points are reachable by the robot"""
-        # Calculate distances
-        distance_a = self._calculate_distance(point_a)
-        distance_b = self._calculate_distance(point_b)
-        
-        # Get robot reach
-        ee_pos, _ = self.robot_loader.get_end_effector_pose()
-        current_reach = self._calculate_distance(ee_pos)
-        
-        # Check reachability
-        a_reachable = distance_a <= current_reach
-        b_reachable = distance_b <= current_reach
-        
-        if a_reachable and b_reachable:
-            self.update_status("Both points are reachable")
-        elif not a_reachable:
-            self.update_status(f"Point A out of reach ({distance_a:.2f}m > {current_reach:.2f}m)")
-        elif not b_reachable:
-            self.update_status(f"Point B out of reach ({distance_b:.2f}m > {current_reach:.2f}m)")
+        """Check if points are reachable by the robot using KDL kinematics"""
+        try:
+            # Use ArmController's precise reachability checking with KDL
+            # This will call KDL inverse kinematics and expose any problems
+            a_reachable = self.arm_controller.check_workspace_reachability(point_a)
+            b_reachable = self.arm_controller.check_workspace_reachability(point_b)
+            
+            # Get detailed results
+            results = []
+            if a_reachable:
+                results.append("Point A: Reachable")
+            else:
+                results.append("Point A: Not reachable")
+            
+            if b_reachable:
+                results.append("Point B: Reachable")
+            else:
+                results.append("Point B: Not reachable")
+            
+            # Update status based on results
+            if a_reachable and b_reachable:
+                self.update_status("Both points are reachable")
+            else:
+                self.update_status(f"Reachability: {', '.join(results)}")
+                
+        except Exception as e:
+            import traceback
+            error_msg = f"Reachability check failed: {str(e)}"
+            self.update_status(error_msg)
+            print(f"ERROR in _check_reachability: {error_msg}")
+            print("Full traceback:")
+            traceback.print_exc()
     
     def _calculate_distance(self, point):
         """Calculate Euclidean distance from origin"""
