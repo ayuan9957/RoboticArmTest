@@ -19,6 +19,7 @@ class Environment:
         self.wall_id: Optional[int] = None
         self.transport_object_id: Optional[int] = None
         self.ground_plane_id: Optional[int] = None
+        self._wall_part_ids: List[int] = []  # 记录所有墙体部件ID
         
     def setup_simulation(self) -> None:
         """Setup basic simulation environment"""
@@ -48,80 +49,123 @@ class Environment:
         )
         return self.ground_plane_id
     
-    def create_wall_with_hole(self) -> int:
-        """Create wall with hole obstacle"""
-        wall_pos = self.wall_config['position']
+    def _clear_wall(self) -> None:
+        """Clear existing wall parts before creating new ones"""
+        if self._wall_part_ids:
+            for body_id in self._wall_part_ids:
+                try:
+                    p.removeBody(body_id, physicsClientId=self.physics_client)
+                except:
+                    pass  # Body might already be removed
+        self._wall_part_ids = []
+        self.wall_id = None
+    
+    def create_wall_with_hole(self) -> List[int]:
+        """Create wall with hole using:
+           - Top/Bottom: full wall width
+           - Left/Right: only over the hole height
+        """
+        # Clear existing wall parts first
+        self._clear_wall()
+        
+        wall_pos = self.wall_config['position']  # [x, y, z] - 墙体底部中心
         wall_dims = self.wall_config['dimensions']
         hole_dims = self.hole_config['dimensions']
         hole_pos_rel = self.hole_config['position_relative_to_wall']
         
         # Calculate wall dimensions
-        wall_width = wall_dims['width']
-        wall_height = wall_dims['height']
-        wall_thickness = wall_dims['thickness']
+        wall_width = float(wall_dims['width'])
+        wall_height = float(wall_dims['height'])
+        wall_thickness = float(wall_dims['thickness'])
         
         # Calculate hole dimensions
-        hole_width = hole_dims['width']
-        hole_height = hole_dims['height']
+        hole_width = float(hole_dims['width'])
+        hole_height = float(hole_dims['height'])
         
-        # Calculate absolute hole position
-        hole_pos = [
-            wall_pos[0] + hole_pos_rel[0],
-            wall_pos[1] + hole_pos_rel[1],
-            wall_pos[2] + hole_pos_rel[2]
-        ]
-        
-        # Create wall with hole using multiple boxes
-        wall_parts = []
-        
-        # Wall parameters
+        # Wall color
         wall_color = self.wall_config.get('material', {}).get('color', [0.8, 0.8, 0.8, 1.0])
         
-        # Bottom part (below hole)
-        bottom_height = hole_pos[2] - wall_pos[2] - hole_height / 2
+        # Calculate absolute hole center position
+        hole_center = [
+            wall_pos[0] + hole_pos_rel[0],
+            wall_pos[1] + hole_pos_rel[1],
+            wall_pos[2] + wall_height/2 + hole_pos_rel[2]  # 默认洞口在墙体中心高度
+        ]
+        
+        # Calculate hole boundaries
+        hole_top = hole_center[2] + hole_height/2
+        hole_bottom = hole_center[2] - hole_height/2
+        
+        # Calculate wall boundaries
+        wall_top = wall_pos[2] + wall_height
+        wall_bottom = wall_pos[2]
+        
+        
+        # Calculate part dimensions
+        bottom_height = max(0.0, hole_bottom - wall_bottom)
+        top_height = max(0.0, wall_top - hole_top)
+        side_width = max(0.0, (wall_width - hole_width) / 2)
+        
+        wall_parts = []
+        
+        # 1) Bottom part - FULL WIDTH
         if bottom_height > 0:
-            bottom_pos = [wall_pos[0], wall_pos[1], wall_pos[2] + bottom_height / 2]
+            bottom_pos = [
+                wall_pos[0],
+                wall_pos[1],
+                wall_bottom + bottom_height/2
+            ]
             bottom_id = self._create_box(
-                [wall_width / 2, wall_thickness / 2, bottom_height / 2],
+                [wall_width/2, wall_thickness/2, bottom_height/2],
                 bottom_pos,
                 wall_color
             )
             wall_parts.append(bottom_id)
         
-        # Top part (above hole)
-        top_height = wall_pos[2] + wall_height - (hole_pos[2] + hole_height / 2)
+        # 2) Top part - FULL WIDTH
         if top_height > 0:
-            top_pos = [wall_pos[0], wall_pos[1], hole_pos[2] + hole_height / 2 + top_height / 2]
+            top_pos = [
+                wall_pos[0],
+                wall_pos[1],
+                hole_top + top_height/2
+            ]
             top_id = self._create_box(
-                [wall_width / 2, wall_thickness / 2, top_height / 2],
+                [wall_width/2, wall_thickness/2, top_height/2],
                 top_pos,
                 wall_color
             )
             wall_parts.append(top_id)
         
-        # Left part (left of hole)
-        left_width = hole_pos[0] - wall_pos[0] - hole_width / 2 + wall_width / 2
-        if left_width > 0:
-            left_pos = [wall_pos[0] - wall_width / 2 + left_width / 2, wall_pos[1], hole_pos[2]]
+        # 3) Left part - HOLE HEIGHT ONLY
+        if side_width > 0 and hole_height > 0:
+            left_pos = [
+                wall_pos[0] - (hole_width/2 + side_width/2),
+                wall_pos[1],
+                hole_center[2]
+            ]
             left_id = self._create_box(
-                [left_width / 2, wall_thickness / 2, hole_height / 2],
+                [side_width/2, wall_thickness/2, hole_height/2],
                 left_pos,
                 wall_color
             )
             wall_parts.append(left_id)
         
-        # Right part (right of hole)
-        right_width = wall_pos[0] + wall_width / 2 - (hole_pos[0] + hole_width / 2)
-        if right_width > 0:
-            right_pos = [hole_pos[0] + hole_width / 2 + right_width / 2, wall_pos[1], hole_pos[2]]
+        # 4) Right part - HOLE HEIGHT ONLY
+        if side_width > 0 and hole_height > 0:
+            right_pos = [
+                wall_pos[0] + (hole_width/2 + side_width/2),
+                wall_pos[1],
+                hole_center[2]
+            ]
             right_id = self._create_box(
-                [right_width / 2, wall_thickness / 2, hole_height / 2],
+                [side_width/2, wall_thickness/2, hole_height/2],
                 right_pos,
                 wall_color
             )
             wall_parts.append(right_id)
         
-        # Store the first wall part as main wall ID
+        # Store wall parts and set main wall ID
+        self._wall_part_ids = wall_parts
         if wall_parts:
             self.wall_id = wall_parts[0]
         
@@ -297,12 +341,13 @@ class Environment:
             initial_pos = self.transport_object_config['initial_position']
             self.set_transport_object_pose(initial_pos)
     
+    
     def cleanup(self) -> None:
         """Clean up environment objects"""
-        objects_to_remove = []
+        # Clean up wall parts first
+        self._clear_wall()
         
-        if self.wall_id is not None:
-            objects_to_remove.append(self.wall_id)
+        objects_to_remove = []
         
         if self.transport_object_id is not None:
             objects_to_remove.append(self.transport_object_id)
