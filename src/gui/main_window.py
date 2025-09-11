@@ -15,6 +15,10 @@ from src.config_loader import ConfigLoader
 from src.robot.arm_controller import create_arm_controller
 from src.simulation.environment import Environment
 from src.gui.config_window import ConfigWindow
+from src.planning.ai_rrt_star import AIRRTStarPlanner
+from src.planning.collision_checker import CollisionChecker
+from src.planning.path_optimizer import PathOptimizer
+from src.planning.path_executor import PathExecutor
 
 
 class MainWindow:
@@ -31,6 +35,13 @@ class MainWindow:
         self.arm_controller = None
         self.environment = None
         self.config_window = None
+        
+        # Path planning components
+        self.path_planner = None
+        self.collision_checker = None
+        self.path_optimizer = None
+        self.path_executor = None
+        self.planned_path = None
         
         # Simulation state
         self.simulation_running = False
@@ -116,6 +127,24 @@ class MainWindow:
         tk.Label(test_frame, text="Check if A and B points are reachable",
                 font=("Arial", 9)).pack(pady=(5, 0))
         
+        # Path planning section
+        planning_frame = tk.LabelFrame(left_panel, text="Path Planning", padx=10, pady=10)
+        planning_frame.pack(fill=tk.X, pady=(0, 10))
+        
+        self.plan_btn = tk.Button(planning_frame, text="Plan Path (AI RRT*)",
+                                command=self.plan_path,
+                                bg="#00BCD4", fg="white", padx=10, pady=5)
+        self.plan_btn.pack(fill=tk.X)
+        
+        self.execute_btn = tk.Button(planning_frame, text="Execute Path",
+                                    command=self.execute_path,
+                                    bg="#8BC34A", fg="white", padx=10, pady=5,
+                                    state=tk.DISABLED)
+        self.execute_btn.pack(fill=tk.X, pady=(5, 0))
+        
+        tk.Label(planning_frame, text="Plan and execute path through hole",
+                font=("Arial", 9)).pack(pady=(5, 0))
+        
         # Status section
         status_frame = tk.LabelFrame(left_panel, text="Status", padx=10, pady=10)
         status_frame.pack(fill=tk.X, pady=(0, 10))
@@ -195,6 +224,9 @@ class MainWindow:
             # Initialize arm controller
             self.arm_controller = create_arm_controller(self.config_loader, self.physics_client)
             self.robot_status.config(text="Loaded", fg="green")
+            
+            # Initialize path planning components
+            self._initialize_planning_components()
             
             self.update_status("System ready")
             
@@ -375,6 +407,137 @@ class MainWindow:
     def _calculate_distance(self, point):
         """Calculate Euclidean distance from origin"""
         return (point[0]**2 + point[1]**2 + point[2]**2) ** 0.5
+    
+    def _initialize_planning_components(self):
+        """Initialize path planning components"""
+        try:
+            self.collision_checker = CollisionChecker(
+                self.arm_controller, 
+                self.environment, 
+                self.config_loader
+            )
+            self.path_planner = AIRRTStarPlanner(
+                self.arm_controller, 
+                self.environment, 
+                self.config_loader
+            )
+            self.path_optimizer = PathOptimizer(
+                self.arm_controller,
+                self.config_loader
+            )
+            self.path_executor = PathExecutor(
+                self.arm_controller,
+                self.config_loader
+            )
+            self.update_status("Path planning components initialized")
+        except Exception as e:
+            self.update_status(f"Failed to initialize planning components: {e}")
+    
+    def plan_path(self):
+        """Plan path from A to B through hole using AI RRT*"""
+        self.update_status("Starting AI RRT* path planning...")
+        
+        try:
+            # Get task points
+            task_points = self.config_loader.get_task_points()
+            point_a = task_points['point_A']['position']
+            point_b = task_points['point_B']['position']
+            
+            # Get current joint configuration
+            current_config = self.arm_controller.get_current_joint_positions()
+            
+            # Convert points to joint configurations using inverse kinematics
+            self.update_status("Computing target configurations...")
+            config_a = self.arm_controller.inverse_kinematics(point_a, seed_angles=current_config)
+            if config_a is None:
+                raise RuntimeError("Cannot find joint configuration for point A")
+            
+            config_b = self.arm_controller.inverse_kinematics(point_b, seed_angles=config_a)
+            if config_b is None:
+                raise RuntimeError("Cannot find joint configuration for point B")
+            
+            # Plan path through hole
+            self.update_status("Planning path through hole...")
+            raw_path = self.path_planner.plan_through_hole(config_a, config_b)
+            
+            # Optimize path
+            self.update_status("Optimizing path...")
+            optimized_path = self.path_optimizer.optimize_path(raw_path, self.collision_checker)
+            
+            self.planned_path = optimized_path
+            path_length = len(self.planned_path)
+            self.update_status(f"Path planning successful! Path contains {path_length} waypoints")
+            
+            # Enable execute button
+            self.execute_btn.config(state=tk.NORMAL)
+            
+            # Visualize path (optional)
+            self._visualize_path(self.planned_path)
+            
+        except Exception as e:
+            import traceback
+            self.update_status(f"Path planning failed: {str(e)}")
+            print("Full traceback:")
+            traceback.print_exc()
+            self.planned_path = None
+            self.execute_btn.config(state=tk.DISABLED)
+    
+    def execute_path(self):
+        """Execute the planned path"""
+        if not self.planned_path:
+            self.update_status("No path planned yet")
+            return
+        
+        self.update_status("Executing planned path...")
+        
+        try:
+            # Execute path with gripper control
+            success = self.path_executor.execute_path(self.planned_path, gripper_action='close')
+            
+            if success:
+                self.update_status("Path execution completed successfully!")
+            else:
+                self.update_status("Path execution failed")
+                
+        except Exception as e:
+            import traceback
+            self.update_status(f"Path execution error: {str(e)}")
+            print("Full traceback:")
+            traceback.print_exc()
+    
+    def _visualize_path(self, path):
+        """Visualize the planned path in PyBullet"""
+        try:
+            # Remove old visualization if exists
+            if hasattr(self, 'path_visualization'):
+                for line_id in self.path_visualization:
+                    p.removeUserDebugItem(line_id)
+            
+            self.path_visualization = []
+            
+            # Draw path as lines between waypoints
+            for i in range(len(path) - 1):
+                # Set robot to configuration to get end-effector position
+                self.arm_controller.set_joint_positions(path[i])
+                start_pos, _ = self.arm_controller.forward_kinematics(path[i])
+                
+                self.arm_controller.set_joint_positions(path[i + 1])
+                end_pos, _ = self.arm_controller.forward_kinematics(path[i + 1])
+                
+                # Draw line
+                line_id = p.addUserDebugLine(
+                    start_pos, end_pos, 
+                    lineColorRGB=[0, 1, 0],  # Green color
+                    lineWidth=2,
+                    physicsClientId=self.physics_client
+                )
+                self.path_visualization.append(line_id)
+            
+            # Restore original configuration
+            self.arm_controller.set_joint_positions(path[0])
+            
+        except Exception as e:
+            self.update_status(f"Path visualization failed: {e}")
     
     def _reset_camera_view(self):
         """Reset camera to default view using config values"""
