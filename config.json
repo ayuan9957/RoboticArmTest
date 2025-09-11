@@ -107,5 +107,9 @@
   },
   "gui": {
     "window_size": "1200x800"
+  },
+  "kinematics": {
+    "max_iterations": 1500,
+    "epsilon": 1e-5
   }
 }

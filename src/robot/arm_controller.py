@@ -101,37 +101,25 @@ class ArmController:
                           target_orientation: List[float] = None,
                           seed_angles: List[float] = None) -> Optional[List[float]]:
         """Calculate inverse kinematics from target pose to joint positions"""
-        print(f"DEBUG IK: target_position={target_position}, target_orientation={target_orientation}")
         self._ensure_initialized()
         
         # Use current joint angles as seed if not provided
         if seed_angles is None:
             seed_angles = self.get_current_joint_positions()
         
-        print(f"DEBUG IK: seed_angles={seed_angles}")
-        
         try:
-            print("DEBUG IK: Calling kinematics_engine.inverse_kinematics...")
             joint_angles = self.kinematics_engine.inverse_kinematics(
                 target_position, target_orientation, seed_angles
             )
-            print(f"DEBUG IK: Raw result from KDL: {joint_angles}")
             
             # Validate solution if found
             if joint_angles is not None:
-                print("DEBUG IK: Validating joint configuration...")
                 if not self.validate_joint_configuration(joint_angles):
-                    print("DEBUG IK: Joint configuration validation failed")
                     return None
-                print("DEBUG IK: Joint configuration validation passed")
             
-            print(f"DEBUG IK: Final result: {joint_angles}")
             return joint_angles
             
         except Exception as e:
-            print(f"DEBUG IK: Exception caught: {e}")
-            import traceback
-            traceback.print_exc()
             raise RuntimeError(f"Inverse kinematics calculation failed: {e}")
     
     def compute_jacobian(self, joint_positions: List[float]) -> np.ndarray:

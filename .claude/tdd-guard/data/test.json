@@ -1,0 +1,34 @@
+{
+  "testModules": [
+    {
+      "moduleId": "tests/test_config_loader.py",
+      "tests": [
+        {
+          "name": "test_config_loader",
+          "fullName": "tests/test_config_loader.py::test_config_loader",
+          "state": "passed"
+        }
+      ]
+    },
+    {
+      "moduleId": "tests/test_environment.py",
+      "tests": [
+        {
+          "name": "test_environment",
+          "fullName": "tests/test_environment.py::test_environment",
+          "state": "passed"
+        }
+      ]
+    },
+    {
+      "moduleId": "tests/test_robot_loader.py",
+      "tests": [
+        {
+          "name": "test_robot_loader",
+          "fullName": "tests/test_robot_loader.py::test_robot_loader",
+          "state": "passed"
+        }
+      ]
+    }
+  ]
+}

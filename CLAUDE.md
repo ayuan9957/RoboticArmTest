@@ -133,9 +133,17 @@ wall_position = [2.0, 0.0, 1.0]          # 错误！
 
 ## 已知问题
 
-### KDL逆运动学崩溃（2025-09-11）
+### KDL逆运动学崩溃（2025-09-11）✅ 已解决
 **现象**：点击"Test Reachability"按钮后程序直接退出，无错误信息。
 
-**崩溃点**：`KinematicsEngine.inverse_kinematics()` → `self.ik_solver.CartToJnt()` 
+**根本原因**：C++对象生命周期问题
+- `ik_vel_solver` 作为局部变量在函数结束后被销毁
+- `ChainIkSolverPos_NR_JL` 内部持有已销毁对象的引用
+- 调用 `CartToJnt` 时访问无效内存导致崩溃
 
-**推测**：PyKDL库在Windows上进行逆运动学计算时发生内部错误导致进程终止。
+**解决方案**：
+- 将 `ik_vel_solver` 改为实例变量 `self.ik_vel_solver`
+- 确保与 `ik_solver` 有相同的生命周期
+- 移除违反编码规范的回退方案
+
+**修复文件**：`src/robot/kinematics.py`

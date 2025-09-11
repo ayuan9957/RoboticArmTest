@@ -18,7 +18,7 @@ class KinematicsEngine:
     """KDL-based kinematics engine for robot arm calculations"""
     
     def __init__(self, urdf_path: str, base_position: List[float] = None, 
-                 base_orientation: List[float] = None):
+                 base_orientation: List[float] = None, kinematics_config: dict = None):
         """Initialize KDL kinematics engine from URDF file"""
         self.urdf_path = urdf_path
         self.base_link: Optional[str] = None
@@ -30,10 +30,17 @@ class KinematicsEngine:
         self._base_to_world_frame = self._create_transform_frame(self.base_position, self.base_orientation)
         self._world_to_base_frame = self._base_to_world_frame.Inverse()
         
+        # Kinematics configuration - 必须提供
+        if kinematics_config is None:
+            raise ValueError("kinematics_config is required")
+        self.max_iterations = kinematics_config['max_iterations']
+        self.epsilon = kinematics_config['epsilon']
+        
         # KDL components
         self.chain: Optional[kdl.Chain] = None
         self.fk_solver: Optional[kdl.ChainFkSolverPos_recursive] = None
         self.ik_solver: Optional[kdl.ChainIkSolverPos_NR_JL] = None
+        self.ik_vel_solver: Optional[kdl.ChainIkSolverVel_pinv] = None
         self.jac_solver: Optional[kdl.ChainJntToJacSolver] = None
         self.joint_limits: List[Tuple[float, float]] = []
         
@@ -217,18 +224,15 @@ class KinematicsEngine:
                     q_max[i] = upper
                 
                 # Create velocity IK solver first
-                ik_vel_solver = kdl.ChainIkSolverVel_pinv(self.chain)
+                self.ik_vel_solver = kdl.ChainIkSolverVel_pinv(self.chain)
                 
                 # Create position IK solver with joint limits
                 self.ik_solver = kdl.ChainIkSolverPos_NR_JL(
-                    self.chain, q_min, q_max, self.fk_solver, ik_vel_solver
+                    self.chain, q_min, q_max, self.fk_solver, self.ik_vel_solver, 
+                    self.max_iterations, self.epsilon
                 )
             else:
-                # Fallback without joint limits
-                ik_vel_solver = kdl.ChainIkSolverVel_pinv(self.chain)
-                self.ik_solver = kdl.ChainIkSolverPos_NR(
-                    self.chain, self.fk_solver, ik_vel_solver
-                )
+                raise RuntimeError("Joint limits not available for IK solver initialization")
                 
         except Exception as e:
             raise RuntimeError(f"Failed to create KDL solvers: {e}")
@@ -385,4 +389,7 @@ def create_kinematics_engine(config_loader) -> KinematicsEngine:
     base_position = robot_config.get('base_position', [0.0, 0.0, 0.0])
     base_orientation = robot_config.get('base_orientation', [0.0, 0.0, 0.0])
     
-    return KinematicsEngine(urdf_path, base_position, base_orientation)
+    # Get kinematics config
+    kinematics_config = config_loader.get_full_config()['kinematics']
+    
+    return KinematicsEngine(urdf_path, base_position, base_orientation, kinematics_config)
