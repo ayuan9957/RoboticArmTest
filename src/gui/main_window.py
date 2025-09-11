@@ -256,7 +256,14 @@ class MainWindow:
             # Clear current environment
             if self.environment:
                 self.environment.cleanup()
-            # Note: Robot cleanup is handled by ArmController internally
+            
+            # Clear current robot
+            if self.arm_controller and hasattr(self.arm_controller, 'robot_loader') and self.arm_controller.robot_loader:
+                if self.arm_controller.robot_loader.robot_id is not None:
+                    try:
+                        p.removeBody(self.arm_controller.robot_loader.robot_id, physicsClientId=self.physics_client)
+                    except:
+                        pass  # Robot might already be removed
             
             # Create new ConfigLoader with updated configuration
             self.config_loader = ConfigLoader()

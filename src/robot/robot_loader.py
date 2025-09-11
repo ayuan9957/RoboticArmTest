@@ -26,6 +26,14 @@ class RobotLoader:
         
     def load_robot(self) -> int:
         """Load robot URDF model into pybullet simulation"""
+        # Clear any existing robot
+        if self.robot_id is not None:
+            try:
+                p.removeBody(self.robot_id, physicsClientId=self.physics_client)
+            except:
+                pass  # Robot might already be removed
+            self.robot_id = None
+        
         model_path = self.robot_config['model_path']
         
         if not os.path.exists(model_path):
