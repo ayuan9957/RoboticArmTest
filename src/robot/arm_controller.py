@@ -141,6 +141,13 @@ class ArmController:
         
         # Use KDL engine for primary validation (includes joint limits from URDF)
         return self.kinematics_engine.validate_joint_configuration(joint_positions)
+
+    def set_joint_positions(self, joint_positions: List[float]) -> None:
+        """Convenience: set robot joint targets in PyBullet with validation."""
+        self._ensure_initialized()
+        if not self.validate_joint_configuration(joint_positions):
+            raise ValueError("Target joint positions are invalid or exceed limits")
+        self.robot_loader.set_joint_positions(joint_positions)
     
     def move_to_joint_positions(self, joint_positions: List[float], 
                                timeout: float = 5.0) -> bool:

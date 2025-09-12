@@ -118,19 +118,24 @@ class PathExecutor:
             # 等待一个时间步
             time.sleep(self.timestep)
         
-        # 确保到达精确位置
+        # 设定目标末点，并等待收敛到容差内（超时则失败，暴露问题）
         self.arm_controller.set_joint_positions(target_config)
-        
-        # 验证是否到达
+
+        wait_start = time.time()
+        max_wait = max(self.timestep, move_time)
+        while time.time() - wait_start < max_wait:
+            final_config = self.arm_controller.get_current_joint_positions()
+            final_distance = np.linalg.norm(
+                np.array(target_config) - np.array(final_config)
+            )
+            if final_distance <= self.position_tolerance:
+                return True
+            time.sleep(self.timestep)
+
+        # 超时仍未到达，抛错暴露问题
         final_config = self.arm_controller.get_current_joint_positions()
-        final_distance = np.linalg.norm(
-            np.array(target_config) - np.array(final_config)
-        )
-        
-        if final_distance > self.position_tolerance:
-            raise RuntimeError(f"Failed to reach target, error: {final_distance}")
-        
-        return True
+        final_distance = np.linalg.norm(np.array(target_config) - np.array(final_config))
+        raise RuntimeError(f"Failed to reach target, error: {final_distance}")
     
     def _close_gripper(self):
         """关闭夹爪"""

@@ -106,6 +106,8 @@ class AIRRTStarPlanner:
         # 初始化参数
         self.max_iterations = self.rrt_config['max_iterations']
         self.params = AdaptiveParameters(self.rrt_config)
+        # 是否强制穿洞（默认否）
+        self.enforce_hole = self.rrt_config.get('enforce_hole_crossing', False)
         
         # 初始化组件
         self.collision_checker = CollisionChecker(arm_controller, environment, config_loader)
@@ -410,3 +412,9 @@ class AIRRTStarPlanner:
             self.hole_strategy.hole_bias_rate = original_rate
         
         return path
+
+    def plan_auto(self, start_config: List[float], goal_config: List[float]) -> List[List[float]]:
+        """根据配置选择是否强制穿洞；默认进行通用避障路径规划。"""
+        if self.enforce_hole:
+            return self.plan_through_hole(start_config, goal_config)
+        return self.plan(start_config, goal_config)

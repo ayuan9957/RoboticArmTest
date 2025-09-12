@@ -42,11 +42,12 @@ class RobotLoader:
         # Convert RPY to quaternion for pybullet
         base_orientation_quat = p.getQuaternionFromEuler(self.base_orientation)
         
-        # Load URDF model
+        # Load URDF model (fixed base avoids floating/"flying" during planning)
         self.robot_id = p.loadURDF(
             model_path,
             basePosition=self.base_position,
             baseOrientation=base_orientation_quat,
+            useFixedBase=True,
             physicsClientId=self.physics_client
         )
         

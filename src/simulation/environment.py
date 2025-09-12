@@ -328,12 +328,15 @@ class Environment:
         wall_pos = self.wall_config['position']
         hole_pos_rel = self.hole_config['position_relative_to_wall']
         hole_dims = self.hole_config['dimensions']
-        
-        # Calculate absolute hole position
+
+        # Align with create_wall_with_hole(): hole center sits at wall mid-height by default
+        wall_height = float(self.wall_config['dimensions']['height'])
+
+        # Calculate absolute hole position (center)
         hole_center = [
             wall_pos[0] + hole_pos_rel[0],
             wall_pos[1] + hole_pos_rel[1],
-            wall_pos[2] + hole_pos_rel[2]
+            wall_pos[2] + wall_height / 2.0 + hole_pos_rel[2]
         ]
         
         return {

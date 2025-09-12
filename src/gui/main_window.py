@@ -443,6 +443,10 @@ class MainWindow:
     def plan_path(self):
         """Plan path from A to B through hole using AI RRT*"""
         self.update_status("Starting AI RRT* path planning...")
+        # 暂停仿真线程，避免规划期间并发 step 引入副作用
+        was_running = self.simulation_running
+        if was_running:
+            self.pause_simulation()
         
         try:
             # Get task points
@@ -463,9 +467,9 @@ class MainWindow:
             if config_b is None:
                 raise RuntimeError("Cannot find joint configuration for point B")
             
-            # Plan path through hole
-            self.update_status("Planning path through hole...")
-            raw_path = self.path_planner.plan_through_hole(config_a, config_b)
+            # Plan path (通用避障；若配置要求强制穿洞，内部会选择穿洞策略)
+            self.update_status("Planning path...")
+            raw_path = self.path_planner.plan_auto(config_a, config_b)
             
             # Optimize path
             self.update_status("Optimizing path...")
@@ -480,7 +484,7 @@ class MainWindow:
             
             # Visualize path (optional)
             self._visualize_path(self.planned_path)
-            
+
         except Exception as e:
             import traceback
             self.update_status(f"Path planning failed: {str(e)}")
@@ -488,6 +492,10 @@ class MainWindow:
             traceback.print_exc()
             self.planned_path = None
             self.execute_btn.config(state=tk.DISABLED)
+        finally:
+            # 规划完成后恢复仿真运行状态
+            if was_running:
+                self.start_simulation()
     
     def execute_path(self):
         """Execute the planned path"""
@@ -522,13 +530,9 @@ class MainWindow:
             
             self.path_visualization = []
             
-            # Draw path as lines between waypoints
+            # Draw path as lines between waypoints（仅用 KDL FK 计算，不改仿真状态）
             for i in range(len(path) - 1):
-                # Set robot to configuration to get end-effector position
-                self.arm_controller.set_joint_positions(path[i])
                 start_pos, _ = self.arm_controller.forward_kinematics(path[i])
-                
-                self.arm_controller.set_joint_positions(path[i + 1])
                 end_pos, _ = self.arm_controller.forward_kinematics(path[i + 1])
                 
                 # Draw line
@@ -540,8 +544,7 @@ class MainWindow:
                 )
                 self.path_visualization.append(line_id)
             
-            # Restore original configuration
-            self.arm_controller.set_joint_positions(path[0])
+            # 可选：不恢复任何机器人状态（可视化不改状态）
             
         except Exception as e:
             self.update_status(f"Path visualization failed: {e}")
