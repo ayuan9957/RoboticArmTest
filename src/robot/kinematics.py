@@ -43,6 +43,7 @@ class KinematicsEngine:
         self.ik_vel_solver: Optional[kdl.ChainIkSolverVel_pinv] = None
         self.jac_solver: Optional[kdl.ChainJntToJacSolver] = None
         self.joint_limits: List[Tuple[float, float]] = []
+        self.joint_names: List[str] = []  # KDL链条中的关节名称顺序
         
         # Initialize KDL chain and solvers
         self._build_kdl_chain()
@@ -132,13 +133,15 @@ class KinematicsEngine:
             segment = self._joint_to_kdl_segment(joint, robot)
             chain.addSegment(segment)
             
-            # Store joint limits for controllable joints
+            # Store joint limits and names for controllable joints (KDL order)
             if joint.type in ['revolute', 'prismatic']:
                 if joint.limit:
                     self.joint_limits.append((joint.limit.lower, joint.limit.upper))
                 else:
                     # Default large limits if not specified
                     self.joint_limits.append((-3.14159, 3.14159))
+                # 记录关节名称顺序
+                self.joint_names.append(joint.name)
         
         return chain
     
@@ -362,6 +365,10 @@ class KinematicsEngine:
     def get_num_joints(self) -> int:
         """Get number of joints in the kinematic chain"""
         return self.chain.getNrOfJoints() if self.chain else 0
+
+    def get_joint_names(self) -> List[str]:
+        """Get KDL chain joint names in order"""
+        return self.joint_names.copy()
     
     def _rotation_to_quaternion(self, rotation: kdl.Rotation) -> List[float]:
         """Convert KDL rotation to quaternion [x, y, z, w]"""

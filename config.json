@@ -132,7 +132,8 @@
     },
     "execution": {
       "velocity_scaling": 1.0,
-      "position_tolerance": 0.01
+      "position_tolerance": 0.01,
+      "motor_max_force": 150.0
     }
   }
 }

@@ -193,13 +193,23 @@ class RobotLoader:
         if not self.validate_joint_positions(joint_positions):
             raise ValueError("Joint positions exceed limits")
         
-        # Set joint positions
+        # Set joint positions with adequate force (use URDF max_force if available; fallback to config)
+        try:
+            exec_cfg = self.config_loader.get_full_config()['path_planning']['execution']
+            default_force = float(exec_cfg.get('motor_max_force', 150.0))
+        except Exception:
+            default_force = 150.0
+
         for i, joint_index in enumerate(self.joint_indices):
+            force = float(self.joint_info[joint_index].get('max_force', 0.0) or 0.0)
+            if force <= 0.0:
+                force = default_force
             p.setJointMotorControl2(
                 self.robot_id,
                 joint_index,
                 p.POSITION_CONTROL,
                 targetPosition=joint_positions[i],
+                force=force,
                 physicsClientId=self.physics_client
             )
     

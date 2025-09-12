@@ -39,6 +39,7 @@ class ArmController:
         # Initialize components
         self._initialize_components()
         self._validate_consistency()
+        self._build_joint_mappings()
         
     def _initialize_components(self) -> None:
         """Initialize KDL kinematics engine and PyBullet robot loader"""
@@ -82,6 +83,43 @@ class ArmController:
         
         if len(kdl_limits) != len(pybullet_limits):
             raise RuntimeError("Joint limits count mismatch between KDL and PyBullet")
+
+    def _build_joint_mappings(self) -> None:
+        """建立 KDL 顺序 与 PyBullet 顺序 的双向映射（基于关节名称）"""
+        kdl_names = self.kinematics_engine.get_joint_names()
+        pb_names = self.robot_loader.get_joint_names()
+        if len(kdl_names) != len(pb_names):
+            raise RuntimeError(f"DOF name count mismatch: KDL={len(kdl_names)}, PyBullet={len(pb_names)}")
+
+        name_to_pb = {n: i for i, n in enumerate(pb_names)}
+        kdl_to_pb = []
+        for n in kdl_names:
+            if n not in name_to_pb:
+                raise RuntimeError(f"Joint name not found in PyBullet: {n}")
+            kdl_to_pb.append(name_to_pb[n])
+
+        pb_to_kdl = [0] * len(kdl_to_pb)
+        for kdl_i, pb_i in enumerate(kdl_to_pb):
+            pb_to_kdl[pb_i] = kdl_i
+
+        self._kdl_to_pb = kdl_to_pb
+        self._pb_to_kdl = pb_to_kdl
+
+    def _to_pb_order(self, q_kdl: List[float]) -> List[float]:
+        if len(q_kdl) != len(self._kdl_to_pb):
+            raise ValueError("Input joint vector size mismatch (KDL->PB)")
+        q_pb = [0.0] * len(q_kdl)
+        for kdl_i, pb_i in enumerate(self._kdl_to_pb):
+            q_pb[pb_i] = q_kdl[kdl_i]
+        return q_pb
+
+    def _to_kdl_order(self, q_pb: List[float]) -> List[float]:
+        if len(q_pb) != len(self._pb_to_kdl):
+            raise ValueError("Input joint vector size mismatch (PB->KDL)")
+        q_kdl = [0.0] * len(q_pb)
+        for pb_i, kdl_i in enumerate(self._pb_to_kdl):
+            q_kdl[kdl_i] = q_pb[pb_i]
+        return q_kdl
     
     def forward_kinematics(self, joint_positions: List[float]) -> Tuple[List[float], List[float]]:
         """Calculate forward kinematics from joint positions to end effector pose"""
@@ -147,7 +185,7 @@ class ArmController:
         self._ensure_initialized()
         if not self.validate_joint_configuration(joint_positions):
             raise ValueError("Target joint positions are invalid or exceed limits")
-        self.robot_loader.set_joint_positions(joint_positions)
+        self.robot_loader.set_joint_positions(self._to_pb_order(joint_positions))
     
     def move_to_joint_positions(self, joint_positions: List[float], 
                                timeout: float = 5.0) -> bool:
@@ -158,8 +196,8 @@ class ArmController:
             raise ValueError("Target joint positions are invalid or exceed limits")
         
         try:
-            # Set joint positions in PyBullet
-            self.robot_loader.set_joint_positions(joint_positions)
+            # Set joint positions in PyBullet（按 PyBullet 顺序）
+            self.robot_loader.set_joint_positions(self._to_pb_order(joint_positions))
             
             # Wait for movement completion or timeout
             start_time = time.time()
@@ -222,17 +260,13 @@ class ArmController:
         
         try:
             joint_states = self.robot_loader.get_joint_states()
-            positions = []
-            
-            # Extract positions in joint order
-            joint_names = self.robot_loader.get_joint_names()
-            for joint_name in joint_names:
-                if joint_name in joint_states:
-                    positions.append(joint_states[joint_name]['position'])
-                else:
+            pb_names = self.robot_loader.get_joint_names()
+            q_pb = []
+            for joint_name in pb_names:
+                if joint_name not in joint_states:
                     raise RuntimeError(f"Joint {joint_name} not found in joint states")
-            
-            return positions
+                q_pb.append(joint_states[joint_name]['position'])
+            return self._to_kdl_order(q_pb)
             
         except Exception as e:
             raise RuntimeError(f"Failed to get current joint positions: {e}")
