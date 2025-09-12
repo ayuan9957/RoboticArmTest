@@ -110,15 +110,18 @@ class RobotLoader:
         joint_states = {}
         
         for joint_index in self.joint_indices:
-            state = p.getJointState(self.robot_id, joint_index, physicsClientId=self.physics_client)
-            joint_name = self.joint_info[joint_index]['name']
-            
-            joint_states[joint_name] = {
-                'position': state[0],
-                'velocity': state[1],
-                'reaction_forces': state[2],
-                'applied_torque': state[3]
-            }
+            try:
+                state = p.getJointState(self.robot_id, joint_index, physicsClientId=self.physics_client)
+                joint_name = self.joint_info[joint_index]['name']
+                
+                joint_states[joint_name] = {
+                    'position': state[0],
+                    'velocity': state[1],
+                    'reaction_forces': state[2],
+                    'applied_torque': state[3]
+                }
+            except Exception as e:
+                raise RuntimeError(f"Failed to get state for joint {joint_index} (total joints: {self.num_joints}, controllable: {len(self.joint_indices)}): {e}")
             
         return joint_states
     
@@ -234,6 +237,14 @@ class RobotLoader:
                 self.robot_id,
                 joint_index,
                 initial_positions[i],
+                physicsClientId=self.physics_client
+            )
+            # 激活位置控制防止重力导致机械臂倒塌
+            p.setJointMotorControl2(
+                self.robot_id,
+                joint_index,
+                p.POSITION_CONTROL,
+                targetPosition=initial_positions[i],
                 physicsClientId=self.physics_client
             )
     

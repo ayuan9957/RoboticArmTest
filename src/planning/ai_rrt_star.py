@@ -192,7 +192,7 @@ class AIRRTStarPlanner:
                 self.params.update(success=True)
                 
                 # 检查是否到达目标
-                if np.linalg.norm(new_config - goal_config) < self.params.step_size:
+                if np.linalg.norm(new_config - np.array(goal_config)) < self.params.step_size:
                     # 找到路径，提取并返回
                     path = self._extract_path(new_node)
                     
