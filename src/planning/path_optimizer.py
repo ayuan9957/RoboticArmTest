@@ -198,12 +198,18 @@ class PathOptimizer:
                 point = (1 - alpha) * np.array(path[idx-1]) + alpha * np.array(path[idx])
             
             # 验证点的有效性
-            if not collision_checker.check_collision(point.tolist()):
-                smoothed_path.append(point.tolist())
+            # 确保 point 是列表格式
+            if isinstance(point, np.ndarray):
+                point = point.tolist()
+            elif not isinstance(point, list):
+                point = list(point)
+            
+            if not collision_checker.check_collision(point):
+                smoothed_path.append(point)
         
-        # 如果平滑失败，返回原路径
+        # 验证平滑结果
         if len(smoothed_path) < 2:
-            return path
+            raise RuntimeError(f"Path smoothing failed: only {len(smoothed_path)} valid points generated")
         
         return smoothed_path
     

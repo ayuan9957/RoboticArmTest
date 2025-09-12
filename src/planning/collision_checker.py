@@ -32,6 +32,9 @@ class CollisionChecker:
         self.robot_loader = arm_controller.robot_loader
         self.robot_id = self.robot_loader.get_robot_id()
         self.physics_client = self.robot_loader.physics_client
+        
+        # 碰撞检测时是否忽略运输物体
+        self.ignore_transport_object = False
 
     def _iter_obstacles(self):
         """遍历需要考虑的环境障碍物 body ids（墙体各分段、可选 transport 物体）。"""
@@ -41,8 +44,9 @@ class CollisionChecker:
             if wid is not None:
                 yield wid
         # 可选地加入运输物体（若要把它也视为障碍）
-        if getattr(self.environment, 'transport_object_id', None) is not None:
-            yield self.environment.transport_object_id
+        transport_id = getattr(self.environment, 'transport_object_id', None)
+        if not self.ignore_transport_object and transport_id is not None:
+            yield transport_id
 
     def check_collision(self, joint_config: List[float]) -> bool:
         """检测给定关节配置是否发生碰撞（含安全边界）"""

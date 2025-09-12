@@ -86,7 +86,7 @@ class AdaptiveParameters:
 class AIRRTStarPlanner:
     """AI增强的RRT*路径规划器"""
     
-    def __init__(self, arm_controller, environment, config_loader):
+    def __init__(self, arm_controller, environment, config_loader, collision_checker=None):
         """
         初始化AI RRT*规划器
         
@@ -94,6 +94,7 @@ class AIRRTStarPlanner:
             arm_controller: 机械臂控制器实例
             environment: 环境管理实例
             config_loader: 配置加载器
+            collision_checker: 碰撞检测器实例（可选，如果不提供则创建新的）
         """
         self.arm_controller = arm_controller
         self.environment = environment
@@ -110,7 +111,10 @@ class AIRRTStarPlanner:
         self.enforce_hole = self.rrt_config.get('enforce_hole_crossing', False)
         
         # 初始化组件
-        self.collision_checker = CollisionChecker(arm_controller, environment, config_loader)
+        if collision_checker is None:
+            self.collision_checker = CollisionChecker(arm_controller, environment, config_loader)
+        else:
+            self.collision_checker = collision_checker
         self.hole_strategy = HoleCrossingStrategy(arm_controller, environment, config_loader)
         
         # 获取关节限位
