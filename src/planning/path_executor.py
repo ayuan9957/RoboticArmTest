@@ -157,35 +157,3 @@ class PathExecutor:
         
         return True
 
-    def _move_to_configuration_reset(self, target_config: List[float]) -> bool:
-        
-        current_config = self.arm_controller.get_current_joint_positions()
-
-        distance = np.linalg.norm(np.array(target_config) - np.array(current_config))
-        if distance < self.position_tolerance:
-            return True
-
-        move_time = distance / self.velocity_scaling
-        num_steps = int(move_time / self.timestep) + 1
-        num_steps = max(2, num_steps)
-
-        robot_id = self.arm_controller.robot_loader.get_robot_id()
-        joint_indices = self.arm_controller.robot_loader.joint_indices
-        cid = self.arm_controller.physics_client
-
-        for step in range(1, num_steps + 1):
-            ratio = step / num_steps
-            interpolated = (
-                np.array(current_config) * (1 - ratio) + np.array(target_config) * ratio
-            ).tolist()
-            # 将KDL顺序转换为PyBullet顺序
-            q_pb = self.arm_controller._to_pb_order(interpolated)
-            for j, jid in enumerate(joint_indices):
-                p.resetJointState(robot_id, jid, float(q_pb[j]), physicsClientId=cid)
-            time.sleep(self.timestep)
-
-        final_config = self.arm_controller.get_current_joint_positions()
-        final_distance = np.linalg.norm(np.array(target_config) - np.array(final_config))
-        if final_distance > self.position_tolerance:
-            raise RuntimeError(f"Failed to reach target, error: {final_distance}")
-        return True

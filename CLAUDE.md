@@ -177,3 +177,24 @@ wall_position = [2.0, 0.0, 1.0]          # 错误！
 - 使用 `_wall_part_ids` 列表记录所有墙体部件ID
 
 **修复文件**：`src/simulation/environment.py`
+
+### 代码重复和一致性问题（2025-09-12）✅ 已解决
+**现象**：
+1. `path_executor.py` 中存在未使用的重复方法 `_move_to_configuration_reset()`
+2. 空文件 `rrt_star.py` 增加项目混乱度
+3. 需要验证KDL和PyBullet关节顺序转换的一致性
+
+**根本原因**：
+1. **代码重复**：两个功能相同的路径执行方法，违反DRY原则
+2. **遗留文件**：空的 `rrt_star.py` 文件未清理
+3. **架构复杂性**：需要确保关节顺序映射在所有地方正确使用
+
+**解决方案**：
+- 删除未使用的 `_move_to_configuration_reset()` 方法
+- 删除空的 `rrt_star.py` 文件
+- 验证确认关节顺序转换机制在全项目中使用一致
+
+**修复文件**：
+- `src/planning/path_executor.py` - 删除重复方法
+- `src/planning/rrt_star.py` - 删除空文件
+- 全项目关节顺序转换验证通过
