@@ -20,6 +20,15 @@ from src.planning.collision_checker import CollisionChecker
 from src.planning.path_optimizer import PathOptimizer
 from src.planning.path_executor import PathExecutor
 
+# GUI设置
+DEFAULT_WINDOW_SIZE = "1200x800"
+
+# 相机默认设置
+DEFAULT_CAMERA_DISTANCE = 4.0
+DEFAULT_CAMERA_YAW = 45
+DEFAULT_CAMERA_PITCH = -30
+DEFAULT_CAMERA_TARGET = [0, 0, 0]
+
 
 class MainWindow:
     def __init__(self):
@@ -56,16 +65,8 @@ class MainWindow:
         self.initialize_simulation()
         
     def _setup_window_geometry(self):
-        """Setup window geometry from config or defaults"""
-        try:
-            # Try to load from config if exists
-            config = ConfigLoader().get_full_config()
-            window_size = config.get('gui', {}).get('window_size', "1200x800")
-            self.root.geometry(window_size)
-        except Exception as e:
-            # Use config default if loading fails
-            default_config = {"gui": {"window_size": "1200x800"}}
-            self.root.geometry(default_config['gui']['window_size'])
+        """Setup window geometry from defaults"""
+        self.root.geometry(DEFAULT_WINDOW_SIZE)
     
     def _create_control_panel(self):
         """Create control panel on the left side"""
@@ -739,18 +740,13 @@ class MainWindow:
             self.update_status(f"Path visualization failed: {e}")
     
     def _reset_camera_view(self):
-        """Reset camera to default view using config values"""
+        """Reset camera to default view"""
         try:
-            # Get camera settings from config
-            config = self.config_loader.get_full_config() if self.config_loader else {}
-            camera_config = config.get('camera', {})
-            
-            # Use config values with explicit defaults from config structure
-            default_camera = {'distance': 4.0, 'yaw': 45, 'pitch': -30, 'target': [0, 0, 0]}
-            distance = camera_config.get('distance', default_camera['distance'])
-            yaw = camera_config.get('yaw', default_camera['yaw'])
-            pitch = camera_config.get('pitch', default_camera['pitch'])
-            target = camera_config.get('target', default_camera['target'])
+            # 使用文件内常量作为默认相机设置
+            distance = DEFAULT_CAMERA_DISTANCE
+            yaw = DEFAULT_CAMERA_YAW
+            pitch = DEFAULT_CAMERA_PITCH
+            target = DEFAULT_CAMERA_TARGET
             
             p.resetDebugVisualizerCamera(
                 cameraDistance=distance,

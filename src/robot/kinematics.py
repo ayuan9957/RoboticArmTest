@@ -13,12 +13,16 @@ from urdf_parser_py.urdf import URDF
 import sys
 import os
 
+# 运动学求解参数
+MAX_ITERATIONS = 1500
+EPSILON = 1e-05
+
 
 class KinematicsEngine:
     """KDL-based kinematics engine for robot arm calculations"""
     
     def __init__(self, urdf_path: str, base_position: List[float] = None, 
-                 base_orientation: List[float] = None, kinematics_config: dict = None):
+                 base_orientation: List[float] = None):
         """Initialize KDL kinematics engine from URDF file"""
         self.urdf_path = urdf_path
         self.base_link: Optional[str] = None
@@ -30,11 +34,9 @@ class KinematicsEngine:
         self._base_to_world_frame = self._create_transform_frame(self.base_position, self.base_orientation)
         self._world_to_base_frame = self._base_to_world_frame.Inverse()
         
-        # Kinematics configuration - 必须提供
-        if kinematics_config is None:
-            raise ValueError("kinematics_config is required")
-        self.max_iterations = kinematics_config['max_iterations']
-        self.epsilon = kinematics_config['epsilon']
+        # 运动学配置（使用文件内常量）
+        self.max_iterations = MAX_ITERATIONS
+        self.epsilon = EPSILON
         
         # KDL components
         self.chain: Optional[kdl.Chain] = None
@@ -396,7 +398,4 @@ def create_kinematics_engine(config_loader) -> KinematicsEngine:
     base_position = robot_config.get('base_position', [0.0, 0.0, 0.0])
     base_orientation = robot_config.get('base_orientation', [0.0, 0.0, 0.0])
     
-    # Get kinematics config
-    kinematics_config = config_loader.get_full_config()['kinematics']
-    
-    return KinematicsEngine(urdf_path, base_position, base_orientation, kinematics_config)
+    return KinematicsEngine(urdf_path, base_position, base_orientation)

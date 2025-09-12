@@ -5,7 +5,6 @@ AI-Enhanced RRT* Path Planner
 AI增强的RRT*路径规划器，通过智能采样、自适应参数和启发式引导
 提升路径规划效率和成功率，特别优化洞口穿越场景。
 
-配置驱动：所有参数从config.json读取
 错误处理：失败立即抛出异常，无后备方案
 """
 
@@ -16,6 +15,15 @@ import random
 import math
 from .collision_checker import CollisionChecker
 from .hole_crossing import HoleCrossingStrategy
+
+# RRT*算法参数
+ENABLED = True
+MAX_ITERATIONS = 5000
+STEP_SIZE = 0.1
+GOAL_SAMPLE_RATE = 0.15
+SEARCH_RADIUS = 0.5
+HOLE_BIAS_RATE = 0.3
+ENFORCE_HOLE_CROSSING = False
 
 
 class TreeNode:
@@ -39,10 +47,10 @@ class TreeNode:
 
 class AdaptiveParameters:
     """自适应参数管理器"""
-    def __init__(self, config: Dict[str, Any]):
-        self.step_size = config['step_size']
-        self.goal_sample_rate = config['goal_sample_rate']
-        self.search_radius = config['search_radius']
+    def __init__(self):
+        self.step_size = STEP_SIZE
+        self.goal_sample_rate = GOAL_SAMPLE_RATE
+        self.search_radius = SEARCH_RADIUS
         self.iteration_count = 0
         self.success_count = 0
         self.failure_count = 0
@@ -100,15 +108,11 @@ class AIRRTStarPlanner:
         self.environment = environment
         self.config_loader = config_loader
         
-        # 从配置读取参数
-        config = config_loader.get_full_config()
-        self.rrt_config = config['path_planning']['ai_rrt_star']
-        
-        # 初始化参数
-        self.max_iterations = self.rrt_config['max_iterations']
-        self.params = AdaptiveParameters(self.rrt_config)
+        # 初始化参数（使用文件内常量）
+        self.max_iterations = MAX_ITERATIONS
+        self.params = AdaptiveParameters()
         # 是否强制穿洞（默认否）
-        self.enforce_hole = self.rrt_config.get('enforce_hole_crossing', False)
+        self.enforce_hole = ENFORCE_HOLE_CROSSING
         
         # 初始化组件
         if collision_checker is None:

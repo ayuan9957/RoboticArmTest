@@ -5,12 +5,15 @@ Path Optimizer Module
 路径优化模块，对RRT*生成的路径进行平滑和优化。
 包括路径简化、平滑处理、速度规划等功能。
 
-配置驱动：所有参数从config.json读取
 错误处理：失败立即抛出异常，无后备方案
 """
 
 import numpy as np
 from typing import List, Tuple, Optional, Dict, Any
+
+# 路径优化参数
+SHORTCUT_ITERATIONS = 50
+SMOOTHING_FACTOR = 0.5
 
 
 class PathOptimizer:
@@ -27,18 +30,16 @@ class PathOptimizer:
         self.arm_controller = arm_controller
         self.config_loader = config_loader
         
-        # 从配置读取优化参数
-        config = config_loader.get_full_config()
-        optimization_config = config['path_planning']['optimization']
-        self.shortcut_iterations = optimization_config['shortcut_iterations']
-        self.smoothing_factor = optimization_config['smoothing_factor']
+        # 优化参数（使用文件内常量）
+        self.shortcut_iterations = SHORTCUT_ITERATIONS
+        self.smoothing_factor = SMOOTHING_FACTOR
         
-        # 从配置读取执行参数
+        # 从配置读取跨文件共享参数
+        config = config_loader.get_full_config()
         execution_config = config['path_planning']['execution']
         self.velocity_scaling = execution_config['velocity_scaling']
         self.position_tolerance = execution_config['position_tolerance']
         
-        # 从配置读取碰撞检测参数
         collision_config = config['path_planning']['collision']
         self.check_resolution = collision_config['check_resolution']
         

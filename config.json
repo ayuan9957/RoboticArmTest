@@ -95,40 +95,10 @@
     ],
     "real_time": false
   },
-  "camera": {
-    "distance": 4.0,
-    "yaw": 45,
-    "pitch": -30,
-    "target": [
-      0,
-      0,
-      0
-    ]
-  },
-  "gui": {
-    "window_size": "1200x800"
-  },
-  "kinematics": {
-    "max_iterations": 1500,
-    "epsilon": 1e-05
-  },
   "path_planning": {
-    "ai_rrt_star": {
-      "enabled": true,
-      "max_iterations": 5000,
-      "step_size": 0.1,
-      "goal_sample_rate": 0.15,
-      "search_radius": 0.5,
-      "hole_bias_rate": 0.3,
-      "enforce_hole_crossing": false
-    },
     "collision": {
       "check_resolution": 0.05,
       "safety_margin": 0.01
-    },
-    "optimization": {
-      "shortcut_iterations": 50,
-      "smoothing_factor": 0.5
     },
     "execution": {
       "velocity_scaling": 1.0,

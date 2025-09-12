@@ -4,13 +4,14 @@ Hole Crossing Strategy Module
 
 洞口穿越策略模块，提供专门的洞口穿越路径规划策略。
 包括偏向采样、关键路径点生成、分阶段规划等功能。
-
-配置驱动设计，所有参数从config.json读取。
 """
 
 import numpy as np
 from typing import List, Tuple, Dict, Any, Optional
 import random
+
+# 洞口穿越策略参数
+HOLE_BIAS_RATE = 0.3
 
 
 class HoleCrossingStrategy:
@@ -29,9 +30,8 @@ class HoleCrossingStrategy:
         self.environment = environment
         self.config_loader = config_loader
         
-        # 从配置读取参数
-        config = config_loader.get_full_config()
-        self.hole_bias_rate = config['path_planning']['ai_rrt_star']['hole_bias_rate']
+        # 洞口策略参数（使用文件内常量）
+        self.hole_bias_rate = HOLE_BIAS_RATE
         
         # 获取洞口信息
         self.hole_info = self.environment.get_hole_info()

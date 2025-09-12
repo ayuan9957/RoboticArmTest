@@ -32,14 +32,25 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## 配置管理原则
 
-**所有配置参数必须从 `config.json` 文件读取，严禁硬编码：**
-- 机械臂模型路径必须从 `config.robot.model_path` 读取
+**配置管理遵循单一职责原则：**
+
+### 跨文件共享配置（存储在 `config.json`）
+- 机械臂模型路径从 `config.robot.model_path` 读取
 - 墙体参数从 `config.wall` 读取
 - 洞口参数从 `config.hole` 读取  
 - 任务点A、B从 `config.task_points` 读取
 - 运送物体参数从 `config.transport_object` 读取
 - 仿真参数从 `config.simulation` 读取
-- 修改任何参数只需修改配置文件，无需改动代码
+- 路径规划的碰撞检测和执行参数从 `config.path_planning` 读取
+
+### 单文件专用配置（定义为文件内常量）
+- **运动学求解参数**：在 `src/robot/kinematics.py` 中定义 `MAX_ITERATIONS`、`EPSILON`
+- **RRT*算法参数**：在 `src/planning/ai_rrt_star.py` 中定义所有算法常量
+- **路径优化参数**：在 `src/planning/path_optimizer.py` 中定义优化常量
+- **GUI界面参数**：在 `src/gui/main_window.py` 中定义界面常量
+- **洞口穿越参数**：在 `src/planning/hole_crossing.py` 中定义策略常量
+
+**原则**：配置文件用于多文件共享，单文件使用的参数定义为文件内常量
 
 ## 项目架构
 
