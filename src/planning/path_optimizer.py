@@ -12,7 +12,9 @@ import numpy as np
 from typing import List, Tuple, Optional, Dict, Any
 
 # 路径优化参数
-SHORTCUT_ITERATIONS = 50
+SHORTCUT_ITERATIONS = 5
+MAX_SHORTCUT_DISTANCE = 0.15
+DENSIFICATION_STEP = 0.05
 SMOOTHING_FACTOR = 0.5
 
 
@@ -32,6 +34,8 @@ class PathOptimizer:
         
         # 优化参数（使用文件内常量）
         self.shortcut_iterations = SHORTCUT_ITERATIONS
+        self.max_shortcut_distance = MAX_SHORTCUT_DISTANCE
+        self.densification_step = DENSIFICATION_STEP
         self.smoothing_factor = SMOOTHING_FACTOR
         
         # 从配置读取跨文件共享参数
@@ -70,11 +74,14 @@ class PathOptimizer:
         # 步骤1: 路径简化（移除冗余点）
         simplified = self._simplify_path(path, collision_checker)
         
-        # 步骤2: 捷径优化
+        # 步骤2: 捷径优化（限制距离）
         shortcut = self._shortcut_path(simplified, collision_checker)
         
-        # 步骤3: 路径平滑
-        smoothed = self._smooth_path(shortcut, collision_checker)
+        # 步骤3: 路径密集化（保证轨迹贴合）
+        dense = self._densify_path(shortcut, collision_checker)
+        
+        # 步骤4: 路径平滑
+        smoothed = self._smooth_path(dense, collision_checker)
         
         return smoothed
     
@@ -100,6 +107,13 @@ class PathOptimizer:
             farthest_idx = current_idx + 1
             
             for idx in range(current_idx + 2, len(path)):
+                # 检查距离限制
+                distance = np.linalg.norm(
+                    np.array(path[idx]) - np.array(path[current_idx])
+                )
+                if distance > self.max_shortcut_distance:
+                    break
+                
                 # 检查直接连接是否无碰撞
                 if self._is_edge_collision_free(
                     path[current_idx], 
@@ -136,6 +150,13 @@ class PathOptimizer:
             i = np.random.randint(0, len(optimized) - 2)
             j = np.random.randint(i + 2, len(optimized))
             
+            # 检查距离限制
+            distance = np.linalg.norm(
+                np.array(optimized[j]) - np.array(optimized[i])
+            )
+            if distance > self.max_shortcut_distance:
+                continue
+            
             # 尝试直接连接
             if self._is_edge_collision_free(
                 optimized[i], 
@@ -146,6 +167,47 @@ class PathOptimizer:
                 optimized = optimized[:i+1] + optimized[j:]
         
         return optimized
+    
+    def _densify_path(self, path: List[List[float]], collision_checker) -> List[List[float]]:
+        """
+        密集化路径，确保相邻点间距小于阈值
+        
+        Args:
+            path: 输入路径
+            collision_checker: 碰撞检测器
+            
+        Returns:
+            密集化后的路径
+        """
+        if len(path) <= 2:
+            return path
+        
+        densified = [path[0]]
+        
+        for i in range(len(path) - 1):
+            current = np.array(path[i])
+            next_point = np.array(path[i + 1])
+            
+            # 计算两点间距离
+            distance = np.linalg.norm(next_point - current)
+            
+            # 如果距离超过阈值，插入中间点
+            if distance > self.densification_step:
+                num_segments = int(np.ceil(distance / self.densification_step))
+                
+                for j in range(1, num_segments):
+                    ratio = j / num_segments
+                    interpolated = current + ratio * (next_point - current)
+                    
+                    # 检查插值点是否有碰撞
+                    if not collision_checker.check_collision(interpolated.tolist()):
+                        densified.append(interpolated.tolist())
+                    else:
+                        raise RuntimeError(f"Densification created collision at segment {i}")
+            
+            densified.append(path[i + 1])
+        
+        return densified
     
     def _smooth_path(self, path: List[List[float]], collision_checker) -> List[List[float]]:
         """
