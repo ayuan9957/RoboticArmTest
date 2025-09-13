@@ -575,6 +575,7 @@ class MainWindow:
             # Stage 1: Current position to object (independent planning & execution)
             self.update_status("Stage 1: Planning path to object...")
             current_config = self.arm_controller.get_current_joint_positions()
+            
             config_object = self.arm_controller.inverse_kinematics(object_position, seed_angles=current_config)
             if config_object is None:
                 raise RuntimeError("Cannot find joint configuration for object position")
