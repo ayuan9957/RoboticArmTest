@@ -24,6 +24,7 @@ GOAL_SAMPLE_RATE = 0.15
 SEARCH_RADIUS = 0.5
 HOLE_BIAS_RATE = 0.3
 ENFORCE_HOLE_CROSSING = False
+GOAL_TOLERANCE = 0.01  # 目标到达精度容差（弧度）
 
 
 class TreeNode:
@@ -201,8 +202,8 @@ class AIRRTStarPlanner:
                 # 更新自适应参数
                 self.params.update(success=True)
                 
-                # 检查是否到达目标
-                if np.linalg.norm(new_config - np.array(goal_config)) < self.params.step_size:
+                # 检查是否到达目标（使用严格的精度要求）
+                if np.linalg.norm(new_config - np.array(goal_config)) < GOAL_TOLERANCE:
                     # 找到路径，提取并返回
                     path = self._extract_path(new_node)
                     

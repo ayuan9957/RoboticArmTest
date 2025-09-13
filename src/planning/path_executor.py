@@ -98,8 +98,9 @@ class PathExecutor:
             
             self.arm_controller.set_joint_positions(interpolated.tolist())
             
-            # 执行仿真步进，让物理引擎更新
-            p.stepSimulation(physicsClientId=self.arm_controller.physics_client)
+            # 执行多次仿真步进让控制器充分收敛
+            for _ in range(10):
+                p.stepSimulation(physicsClientId=self.arm_controller.physics_client)
             time.sleep(self.timestep)
         
       
@@ -113,13 +114,26 @@ class PathExecutor:
                 np.array(target_config) - np.array(final_config)
             )
             if final_distance <= self.position_tolerance:
+                # 输出成功到达的调试信息
+                target_pos, _ = self.arm_controller.forward_kinematics(target_config)
+                actual_pos, _ = self.arm_controller.get_current_pose()
+                pos_error = np.linalg.norm(np.array(target_pos) - np.array(actual_pos))
+                print(f"waypoint {getattr(self, '_current_waypoint', 'N')} 成功: 关节误差{final_distance:.4f}, 末端位置误差{pos_error:.4f}m")
                 return True
-            # 执行仿真步进
-            p.stepSimulation(physicsClientId=self.arm_controller.physics_client)
+            # 执行多次仿真步进让机械臂继续收敛
+            for _ in range(10):
+                p.stepSimulation(physicsClientId=self.arm_controller.physics_client)
             time.sleep(self.timestep)
 
         final_config = self.arm_controller.get_current_joint_positions()
         final_distance = np.linalg.norm(np.array(target_config) - np.array(final_config))
+        
+        # 输出调试信息
+        target_pos, _ = self.arm_controller.forward_kinematics(target_config)
+        actual_pos, _ = self.arm_controller.get_current_pose()
+        pos_error = np.linalg.norm(np.array(target_pos) - np.array(actual_pos))
+        print(f"waypoint {getattr(self, '_current_waypoint', 'X')} 失败: 关节误差{final_distance:.4f}, 末端位置误差{pos_error:.4f}m")
+            
         raise RuntimeError(f"Failed to reach target, error: {final_distance}")
     
     def _close_gripper(self):
