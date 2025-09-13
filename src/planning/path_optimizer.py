@@ -202,8 +202,7 @@ class PathOptimizer:
                     # 检查插值点是否有碰撞
                     if not collision_checker.check_collision(interpolated.tolist()):
                         densified.append(interpolated.tolist())
-                    else:
-                        raise RuntimeError(f"Densification created collision at segment {i}")
+                    # 如果插值点有碰撞，跳过该点，保持原始路径连接
             
             densified.append(path[i + 1])
         

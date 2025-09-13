@@ -118,7 +118,7 @@ class PathExecutor:
             p.stepSimulation(physicsClientId=self.arm_controller.physics_client)
             time.sleep(self.timestep)
 
-        #        final_config = self.arm_controller.get_current_joint_positions()
+        final_config = self.arm_controller.get_current_joint_positions()
         final_distance = np.linalg.norm(np.array(target_config) - np.array(final_config))
         raise RuntimeError(f"Failed to reach target, error: {final_distance}")
     

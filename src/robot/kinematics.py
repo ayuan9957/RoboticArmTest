@@ -314,10 +314,20 @@ class KinematicsEngine:
         if result < 0:
             return None  # No solution found
         
-        # Return joint angles
+        # Extract joint angles
         joint_angles = []
         for i in range(q_out.rows()):
             joint_angles.append(q_out[i])
+        
+        # Verify solution accuracy
+        actual_pos, _ = self.forward_kinematics(joint_angles)
+        error = ((actual_pos[0] - target_position[0])**2 + 
+                (actual_pos[1] - target_position[1])**2 + 
+                (actual_pos[2] - target_position[2])**2) ** 0.5
+        
+        # If error is too large, return None
+        if error > 0.01:  # 1cm tolerance
+            return None
         
         return joint_angles
     
