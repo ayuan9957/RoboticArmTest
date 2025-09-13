@@ -37,20 +37,37 @@ def debug_path_execution():
         path_executor = PathExecutor(arm_controller, config_loader)
         
         print("=== 步骤1: 生成简单测试路径 ===")
-        
+
         # 获取当前位置
         current_joints = arm_controller.get_current_joint_positions()
         print(f"起始关节配置: {[f'{x:.3f}' for x in current_joints]}")
+
+        # 打印初始状态的KDL和PyBullet坐标对比
+        print("\n=== 初始状态坐标对比 ===")
+
+        # KDL正运动学计算
+        kdl_result = arm_controller.forward_kinematics(current_joints)
+        kdl_position = kdl_result[0] if kdl_result else [0, 0, 0]
+        print(f"KDL计算末端坐标: [{kdl_position[0]:.4f}, {kdl_position[1]:.4f}, {kdl_position[2]:.4f}]")
+
+        # PyBullet仿真中的实际末端坐标
+        end_link_state = p.getLinkState(arm_controller.robot_loader.robot_id,
+                                       arm_controller.robot_loader.end_effector_index,
+                                       physicsClientId=physics_client)
+        pybullet_position = list(end_link_state[0])
+        print(f"PyBullet末端坐标: [{pybullet_position[0]:.4f}, {pybullet_position[1]:.4f}, {pybullet_position[2]:.4f}]")
+
+        # 计算误差
+        kdl_pb_error = np.linalg.norm(np.array(kdl_position) - np.array(pybullet_position))
+        print(f"KDL与PyBullet误差: {kdl_pb_error:.6f}m")
+        print("=" * 50)
         
-        # 计算当前末端位置
-        current_pos, current_ori = arm_controller.forward_kinematics(current_joints)
-        print(f"起始末端位置: {[f'{x:.3f}' for x in current_pos]}")
-        
-        # 生成一个简单的测试路径：只修改第一个关节
+        # 生成一个简单的测试路径：修改关节角度以产生更大的空间移动
         test_path = []
-        for i in range(5):  # 5个路径点
+        for i in range(10):  # 10个路径点（原来5个的两倍）
             test_config = current_joints.copy()
-            test_config[0] += i * 0.2  # 每步增加0.2弧度
+            test_config[0] += i * 0.2  # 每步增加0.2弧度，总共移动1.8弧度（原来0.8的两倍多）
+            test_config[1] += i * 0.15  # 每步增加0.15弧度，总共移动1.35弧度
             test_path.append(test_config)
         
         print(f"测试路径包含 {len(test_path)} 个waypoint")
@@ -159,14 +176,33 @@ def debug_path_execution():
             final_joints = arm_controller.get_current_joint_positions()
             final_pos, _ = arm_controller.get_current_pose()
             actual_positions.append(final_pos)
-            
+
             final_joint_error = np.linalg.norm(np.array(target_config) - np.array(final_joints))
             final_pos_error = np.linalg.norm(np.array(theoretical_pos) - np.array(final_pos))
-            
+
             print(f"最终关节位置: {[f'{x:.3f}' for x in final_joints]}")
             print(f"最终末端位置: {[f'{x:.3f}' for x in final_pos]}")
             print(f"最终关节误差: {final_joint_error:.4f}")
             print(f"最终位置误差: {final_pos_error:.4f}")
+
+            # 添加KDL和PyBullet坐标对比
+            print(f"\n--- Waypoint {i} 执行完毕坐标对比 ---")
+
+            # KDL正运动学计算
+            kdl_result = arm_controller.forward_kinematics(final_joints)
+            kdl_position = kdl_result[0] if kdl_result else [0, 0, 0]
+            print(f"KDL计算末端坐标: [{kdl_position[0]:.4f}, {kdl_position[1]:.4f}, {kdl_position[2]:.4f}]")
+
+            # PyBullet仿真中的实际末端坐标
+            end_link_state = p.getLinkState(arm_controller.robot_loader.robot_id,
+                                           arm_controller.robot_loader.end_effector_index,
+                                           physicsClientId=physics_client)
+            pybullet_position = list(end_link_state[0])
+            print(f"PyBullet末端坐标: [{pybullet_position[0]:.4f}, {pybullet_position[1]:.4f}, {pybullet_position[2]:.4f}]")
+
+            # 计算误差
+            kdl_pb_error = np.linalg.norm(np.array(kdl_position) - np.array(pybullet_position))
+            print(f"KDL与PyBullet误差: {kdl_pb_error:.6f}m")
             
             if final_pos_error > 0.02:  # 2cm容差
                 print(f"⚠️  Waypoint {i} 存在显著位置误差！")

@@ -464,9 +464,48 @@ class MainWindow:
         except Exception as e:
             self.update_status(f"Failed to initialize planning components: {e}")
     
+    def _print_debug_coordinates(self, stage_name):
+        """打印KDL、PyBullet和真实机械臂末端坐标"""
+        print(f"\n=== {stage_name} 末端坐标调试信息 ===")
+
+        # 获取当前关节角度
+        current_joints = self.arm_controller.get_current_joint_positions()
+        print(f"当前关节角度: {[f'{j:.4f}' for j in current_joints]}")
+
+        # KDL正运动学计算
+        kdl_result = self.arm_controller.forward_kinematics(current_joints)
+        kdl_position = kdl_result[0] if kdl_result else [0, 0, 0]
+        print(f"KDL计算末端坐标: [{kdl_position[0]:.4f}, {kdl_position[1]:.4f}, {kdl_position[2]:.4f}]")
+
+        # PyBullet仿真中的实际末端坐标
+        end_link_state = p.getLinkState(self.arm_controller.robot_loader.robot_id,
+                                       self.arm_controller.robot_loader.end_effector_index,
+                                       physicsClientId=self.arm_controller.physics_client)
+        pybullet_position = list(end_link_state[0])
+        print(f"PyBullet末端坐标: [{pybullet_position[0]:.4f}, {pybullet_position[1]:.4f}, {pybullet_position[2]:.4f}]")
+
+        # 真实机械臂末端坐标（与PyBullet相同，因为这是仿真环境）
+        print(f"真实机械臂末端坐标: [{pybullet_position[0]:.4f}, {pybullet_position[1]:.4f}, {pybullet_position[2]:.4f}]")
+
+        # 计算误差（如果可能的话）
+        try:
+            if hasattr(kdl_position, '__len__') and len(kdl_position) >= 3:
+                kdl_error = ((kdl_position[0] - pybullet_position[0])**2 +
+                            (kdl_position[1] - pybullet_position[1])**2 +
+                            (kdl_position[2] - pybullet_position[2])**2)**0.5
+                print(f"KDL与PyBullet误差: {kdl_error:.6f}m")
+            else:
+                print("无法计算误差：KDL返回格式不匹配")
+        except Exception as e:
+            print(f"误差计算失败: {e}")
+        print("=" * 50)
+
     def execute_three_stages(self):
         """执行三阶段任务：当前位置→物体→A点→B点"""
         self.update_status("Starting three-stage execution...")
+
+        # 点击按钮后立即打印坐标
+        self._print_debug_coordinates("点击路径执行按钮后")
 
         # 暂停仿真以避免规划期间的副作用
         was_running = self.simulation_running
@@ -528,6 +567,12 @@ class MainWindow:
 
             # 从现在开始忽略物体碰撞（因为已经抓取）
             self.collision_checker.ignore_transport_object = True
+
+            # 第一段执行完毕后打印坐标
+            self._print_debug_coordinates("第一段执行完毕后")
+
+            # 第一段执行完成后退出
+            return
 
             # ===================
             # 第二阶段：物体 → A点
