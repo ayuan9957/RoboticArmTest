@@ -14,6 +14,9 @@ from typing import List, Dict, Any
 import time
 import pybullet as p
 
+# 执行参数
+MIN_WAIT_TIME = 0.5
+
 
 class PathExecutor:
     """路径执行器"""
@@ -95,14 +98,15 @@ class PathExecutor:
             
             self.arm_controller.set_joint_positions(interpolated.tolist())
             
-          
+            # 执行仿真步进，让物理引擎更新
+            p.stepSimulation(physicsClientId=self.arm_controller.physics_client)
             time.sleep(self.timestep)
         
       
         self.arm_controller.set_joint_positions(target_config)
 
         wait_start = time.time()
-        max_wait = max(self.timestep, move_time)
+        max_wait = max(MIN_WAIT_TIME, self.timestep * 10, move_time)
         while time.time() - wait_start < max_wait:
             final_config = self.arm_controller.get_current_joint_positions()
             final_distance = np.linalg.norm(
@@ -110,6 +114,8 @@ class PathExecutor:
             )
             if final_distance <= self.position_tolerance:
                 return True
+            # 执行仿真步进
+            p.stepSimulation(physicsClientId=self.arm_controller.physics_client)
             time.sleep(self.timestep)
 
         #        final_config = self.arm_controller.get_current_joint_positions()
