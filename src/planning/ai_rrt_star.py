@@ -206,10 +206,14 @@ class AIRRTStarPlanner:
                 if np.linalg.norm(new_config - np.array(goal_config)) < GOAL_TOLERANCE:
                     # 找到路径，提取并返回
                     path = self._extract_path(new_node)
-                    
+
+                    # 确保路径以精确的目标配置结束
+                    if not np.allclose(path[-1], goal_config, atol=1e-6):
+                        path.append(goal_config.tolist() if isinstance(goal_config, np.ndarray) else goal_config)
+
                     # 缓存成功配置
                     self._cache_success_configs(path)
-                    
+
                     return path
             else:
                 self.params.update(success=False)

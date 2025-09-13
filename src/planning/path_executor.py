@@ -70,19 +70,15 @@ class PathExecutor:
         return True
     
     def _move_to_configuration(self, target_config: List[float]) -> bool:
-        
+
         current_config = self.arm_controller.get_current_joint_positions()
-        
-  
+
+
         distance = np.linalg.norm(
             np.array(target_config) - np.array(current_config)
         )
-        
-       
-        if distance < self.position_tolerance:
-            return True
-        
-       
+
+
         move_time = distance / self.velocity_scaling
         num_steps = int(move_time / self.timestep) + 1
         
