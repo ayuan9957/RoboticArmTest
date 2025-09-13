@@ -144,6 +144,20 @@ wall_position = [2.0, 0.0, 1.0]          # 错误！
 
 ## 已知问题
 
+### 配置更新后路径规划组件未重新初始化（2025-09-13）✅ 已解决
+**现象**：修改配置文件后运行路径规划，报错"Joint index out-of-range"。
+
+**根本原因**：
+- `on_config_applied`方法重新创建了`ArmController`但未重新初始化路径规划组件
+- `CollisionChecker`仍持有旧的`arm_controller`引用，其`robot_id`已无效
+- 使用无效的`robot_id`调用`p.resetJointState`导致索引越界错误
+
+**解决方案**：
+- 在重新创建`ArmController`后立即调用`_initialize_planning_components()`
+- 确保路径规划组件使用新的`arm_controller`实例
+
+**修复文件**：`src/gui/main_window.py`（第282行）
+
 ### KDL逆运动学崩溃（2025-09-11）✅ 已解决
 **现象**：点击"Test Reachability"按钮后程序直接退出，无错误信息。
 

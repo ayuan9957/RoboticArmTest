@@ -278,6 +278,9 @@ class MainWindow:
             # Recreate arm controller
             self.arm_controller = create_arm_controller(self.config_loader, self.physics_client)
             
+            # Reinitialize path planning components with new arm controller
+            self._initialize_planning_components()
+            
             # Restore robot state if available
             if robot_state:
                 try:
