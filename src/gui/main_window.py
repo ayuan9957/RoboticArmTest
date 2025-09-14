@@ -1055,7 +1055,9 @@ class MainWindow:
             if planned_path:
                 # 清除旧的路径可视化
                 if hasattr(self, 'path_visualization'):
-                    self.path_visualization.clear_all_paths()
+                    for line_id in self.path_visualization:
+                        p.removeUserDebugItem(line_id)
+                    self.path_visualization = []
                 # 显示录制的规划路径
                 self._visualize_path_segment(planned_path, [0.2, 0.5, 0.2], "Recorded Path")
 
