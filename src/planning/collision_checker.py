@@ -60,10 +60,9 @@ class CollisionChecker:
             joint_indices = self.robot_loader.joint_indices
             if len(joint_config) != len(joint_indices):
                 return True
-            # KDL 顺序 -> PyBullet 顺序
-            q_pb = self.arm_controller._to_pb_order(joint_config)
+            # 现在已经统一使用PyBullet顺序，不需要转换
             for i, jid in enumerate(joint_indices):
-                p.resetJointState(self.robot_id, jid, float(q_pb[i]), physicsClientId=self.physics_client)
+                p.resetJointState(self.robot_id, jid, float(joint_config[i]), physicsClientId=self.physics_client)
 
             # 触发碰撞检测（不推进世界时间）
             try:
@@ -134,9 +133,9 @@ class CollisionChecker:
             joint_indices = self.robot_loader.joint_indices
             if len(joint_config) != len(joint_indices):
                 return float('inf')
-            q_pb = self.arm_controller._to_pb_order(joint_config)
+            # 现在已经统一使用PyBullet顺序，不需要转换
             for i, jid in enumerate(joint_indices):
-                p.resetJointState(self.robot_id, jid, float(q_pb[i]), physicsClientId=self.physics_client)
+                p.resetJointState(self.robot_id, jid, float(joint_config[i]), physicsClientId=self.physics_client)
             try:
                 p.performCollisionDetection(physicsClientId=self.physics_client)
             except Exception:

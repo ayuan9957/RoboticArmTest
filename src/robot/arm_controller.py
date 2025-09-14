@@ -10,6 +10,7 @@ import numpy as np
 from typing import List, Tuple, Optional, Dict, Any
 import time
 import math
+import pybullet as p
 
 from .kinematics import KinematicsEngine, create_kinematics_engine
 from .robot_loader import RobotLoader
@@ -39,7 +40,6 @@ class ArmController:
         # Initialize components
         self._initialize_components()
         self._validate_consistency()
-        self._build_joint_mappings()
         
     def _initialize_components(self) -> None:
         """Initialize KDL kinematics engine and PyBullet robot loader"""
@@ -84,54 +84,43 @@ class ArmController:
         if len(kdl_limits) != len(pybullet_limits):
             raise RuntimeError("Joint limits count mismatch between KDL and PyBullet")
 
-    def _build_joint_mappings(self) -> None:
-        """建立 KDL 顺序 与 PyBullet 顺序 的双向映射（基于关节名称）"""
-        kdl_names = self.kinematics_engine.get_joint_names()
-        pb_names = self.robot_loader.get_joint_names()
-        if len(kdl_names) != len(pb_names):
-            raise RuntimeError(f"DOF name count mismatch: KDL={len(kdl_names)}, PyBullet={len(pb_names)}")
 
-        name_to_pb = {n: i for i, n in enumerate(pb_names)}
-        kdl_to_pb = []
-        for n in kdl_names:
-            if n not in name_to_pb:
-                raise RuntimeError(f"Joint name not found in PyBullet: {n}")
-            kdl_to_pb.append(name_to_pb[n])
-
-        pb_to_kdl = [0] * len(kdl_to_pb)
-        for kdl_i, pb_i in enumerate(kdl_to_pb):
-            pb_to_kdl[pb_i] = kdl_i
-
-        self._kdl_to_pb = kdl_to_pb
-        self._pb_to_kdl = pb_to_kdl
-
-    def _to_pb_order(self, q_kdl: List[float]) -> List[float]:
-        if len(q_kdl) != len(self._kdl_to_pb):
-            raise ValueError("Input joint vector size mismatch (KDL->PB)")
-        q_pb = [0.0] * len(q_kdl)
-        for kdl_i, pb_i in enumerate(self._kdl_to_pb):
-            q_pb[pb_i] = q_kdl[kdl_i]
-        return q_pb
-
-    def _to_kdl_order(self, q_pb: List[float]) -> List[float]:
-        if len(q_pb) != len(self._pb_to_kdl):
-            raise ValueError("Input joint vector size mismatch (PB->KDL)")
-        q_kdl = [0.0] * len(q_pb)
-        for pb_i, kdl_i in enumerate(self._pb_to_kdl):
-            q_kdl[kdl_i] = q_pb[pb_i]
-        return q_kdl
     
     def forward_kinematics(self, joint_positions: List[float]) -> Tuple[List[float], List[float]]:
         """Calculate forward kinematics from joint positions to end effector pose"""
         self._ensure_initialized()
-        
+
         if not self.validate_joint_configuration(joint_positions):
             raise ValueError("Joint positions exceed limits or invalid configuration")
-        
+
         try:
-            position, orientation = self.kinematics_engine.forward_kinematics(joint_positions)
+            # 使用PyBullet计算正向运动学
+            # 保存当前状态
+            saved_states = []
+            for i in range(len(joint_positions)):
+                state = p.getJointState(self.robot_loader.robot_id, i, physicsClientId=self.physics_client)
+                saved_states.append(state[0])
+
+            # 设置关节位置
+            for i, pos in enumerate(joint_positions):
+                p.resetJointState(self.robot_loader.robot_id, i, pos, physicsClientId=self.physics_client)
+
+            # 获取末端执行器位置和姿态
+            link_state = p.getLinkState(
+                self.robot_loader.robot_id,
+                self.robot_loader.end_effector_index,
+                physicsClientId=self.physics_client
+            )
+
+            position = list(link_state[0])  # 世界坐标系中的位置
+            orientation = list(link_state[1])  # 四元数姿态
+
+            # 恢复原始状态
+            for i, pos in enumerate(saved_states):
+                p.resetJointState(self.robot_loader.robot_id, i, pos, physicsClientId=self.physics_client)
+
             return position, orientation
-            
+
         except Exception as e:
             raise RuntimeError(f"Forward kinematics calculation failed: {e}")
     
@@ -147,15 +136,13 @@ class ArmController:
 
         try:
             # 使用PyBullet的IK求解器以确保与仿真环境的一致性
-            import pybullet as p
-
             pb_solution = p.calculateInverseKinematics(
                 self.robot_loader.robot_id,
                 self.robot_loader.end_effector_index,
                 target_position,
                 targetOrientation=target_orientation,
-                maxNumIterations=100,
-                residualThreshold=0.001,
+                maxNumIterations=200,
+                residualThreshold=0.0001,
                 physicsClientId=self.physics_client
             )
 
@@ -175,29 +162,74 @@ class ArmController:
     def compute_jacobian(self, joint_positions: List[float]) -> np.ndarray:
         """Compute Jacobian matrix for given joint configuration"""
         self._ensure_initialized()
-        
+
         if not self.validate_joint_configuration(joint_positions):
             raise ValueError("Invalid joint configuration for Jacobian computation")
-        
+
         try:
-            return self.kinematics_engine.compute_jacobian(joint_positions)
-            
+            # 使用PyBullet计算雅可比矩阵
+            # 保存当前状态
+            saved_states = []
+            for i in range(len(joint_positions)):
+                state = p.getJointState(self.robot_loader.robot_id, i, physicsClientId=self.physics_client)
+                saved_states.append(state[0])
+
+            # 设置关节位置
+            for i, pos in enumerate(joint_positions):
+                p.resetJointState(self.robot_loader.robot_id, i, pos, physicsClientId=self.physics_client)
+
+            # 计算雅可比矩阵
+            # PyBullet返回线速度和角速度的雅可比矩阵
+            zero_vec = [0.0] * len(joint_positions)
+            jac_trans, jac_rot = p.calculateJacobian(
+                self.robot_loader.robot_id,
+                self.robot_loader.end_effector_index,
+                [0, 0, 0],  # 末端执行器局部坐标系中的点
+                joint_positions,
+                zero_vec,  # 关节速度（计算雅可比不需要）
+                zero_vec,  # 关节加速度（计算雅可比不需要）
+                physicsClientId=self.physics_client
+            )
+
+            # 恢复原始状态
+            for i, pos in enumerate(saved_states):
+                p.resetJointState(self.robot_loader.robot_id, i, pos, physicsClientId=self.physics_client)
+
+            # 组合成6xN的雅可比矩阵
+            jacobian = np.vstack([np.array(jac_trans), np.array(jac_rot)])
+            return jacobian
+
         except Exception as e:
             raise RuntimeError(f"Jacobian computation failed: {e}")
     
     def validate_joint_configuration(self, joint_positions: List[float]) -> bool:
         """Validate if joint configuration is within limits and feasible"""
         self._ensure_initialized()
-        
-        # Use KDL engine for primary validation (includes joint limits from URDF)
-        return self.kinematics_engine.validate_joint_configuration(joint_positions)
+
+        # 使用PyBullet检查关节限制
+        if len(joint_positions) != self.kinematics_engine.get_num_joints():
+            return False
+
+        # 检查每个关节是否在限制范围内
+        for i, pos in enumerate(joint_positions):
+            joint_info = p.getJointInfo(self.robot_loader.robot_id, i, physicsClientId=self.physics_client)
+            lower_limit = joint_info[8]  # 关节下限
+            upper_limit = joint_info[9]  # 关节上限
+
+            # 如果关节有限制（不是连续关节）
+            if lower_limit > -1e10 and upper_limit < 1e10:
+                if pos < lower_limit or pos > upper_limit:
+                    return False
+
+        return True
 
     def set_joint_positions(self, joint_positions: List[float]) -> None:
         """Convenience: set robot joint targets in PyBullet with validation."""
         self._ensure_initialized()
         if not self.validate_joint_configuration(joint_positions):
             raise ValueError("Target joint positions are invalid or exceed limits")
-        self.robot_loader.set_joint_positions(self._to_pb_order(joint_positions))
+        # 直接使用PyBullet顺序，因为我们现在使用PyBullet IK
+        self.robot_loader.set_joint_positions(joint_positions)
     
     def move_to_joint_positions(self, joint_positions: List[float], 
                                timeout: float = 5.0) -> bool:
@@ -208,8 +240,8 @@ class ArmController:
             raise ValueError("Target joint positions are invalid or exceed limits")
         
         try:
-            # Set joint positions in PyBullet（按 PyBullet 顺序）
-            self.robot_loader.set_joint_positions(self._to_pb_order(joint_positions))
+            # Set joint positions in PyBullet（已经是 PyBullet 顺序）
+            self.robot_loader.set_joint_positions(joint_positions)
             
             # Wait for movement completion or timeout
             start_time = time.time()
@@ -269,7 +301,7 @@ class ArmController:
     def get_current_joint_positions(self) -> List[float]:
         """Get current joint positions from PyBullet simulation"""
         self._ensure_initialized()
-        
+
         try:
             joint_states = self.robot_loader.get_joint_states()
             pb_names = self.robot_loader.get_joint_names()
@@ -278,7 +310,8 @@ class ArmController:
                 if joint_name not in joint_states:
                     raise RuntimeError(f"Joint {joint_name} not found in joint states")
                 q_pb.append(joint_states[joint_name]['position'])
-            return self._to_kdl_order(q_pb)
+            # 直接返回PyBullet顺序，因为我们现在使用PyBullet IK
+            return q_pb
             
         except Exception as e:
             raise RuntimeError(f"Failed to get current joint positions: {e}")
@@ -309,17 +342,22 @@ class ArmController:
     def check_joint_limits(self, joint_positions: List[float]) -> Tuple[bool, List[str]]:
         """Check joint limits and return violations"""
         self._ensure_initialized()
-        
+
         violations = []
-        joint_limits = self.kinematics_engine.get_joint_limits()
         joint_names = self.robot_loader.get_joint_names()
-        
-        for i, (pos, (lower, upper), name) in enumerate(zip(joint_positions, joint_limits, joint_names)):
-            if pos < lower:
-                violations.append(f"{name}: {pos:.3f} < {lower:.3f}")
-            elif pos > upper:
-                violations.append(f"{name}: {pos:.3f} > {upper:.3f}")
-        
+
+        for i, (pos, name) in enumerate(zip(joint_positions, joint_names)):
+            joint_info = p.getJointInfo(self.robot_loader.robot_id, i, physicsClientId=self.physics_client)
+            lower_limit = joint_info[8]
+            upper_limit = joint_info[9]
+
+            # 如果关节有限制（不是连续关节）
+            if lower_limit > -1e10 and upper_limit < 1e10:
+                if pos < lower_limit:
+                    violations.append(f"{name}: {pos:.3f} < {lower_limit:.3f}")
+                elif pos > upper_limit:
+                    violations.append(f"{name}: {pos:.3f} > {upper_limit:.3f}")
+
         is_valid = len(violations) == 0
         return is_valid, violations
     

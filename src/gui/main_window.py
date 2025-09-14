@@ -4,6 +4,8 @@ import pybullet as p
 import pybullet_data
 import threading
 import time
+import numpy as np
+import traceback
 from typing import Dict, Any
 import sys
 import os
@@ -387,7 +389,6 @@ class MainWindow:
             self._check_reachability(object_position, point_a, point_b)
 
         except Exception as e:
-            import traceback
             error_msg = f"Reachability test failed: {str(e)}"
             self.update_status(error_msg)
             print(f"ERROR: {error_msg}")
@@ -427,7 +428,6 @@ class MainWindow:
                 self.update_status(f"Reachability: {', '.join(results)}")
 
         except Exception as e:
-            import traceback
             error_msg = f"Reachability check failed: {str(e)}"
             self.update_status(error_msg)
             print(f"ERROR in _check_reachability: {error_msg}")
@@ -547,6 +547,9 @@ class MainWindow:
             # 可视化第一段路径（紫色）
             self._visualize_path_segment(optimized_path_to_object, [0.8, 0, 0.8], "To Object")
 
+            # 可视化后添加小延时，让控制器稳定
+            time.sleep(0.1)
+
             # 执行第一段路径
             self.update_status("Stage 1: Moving to object...")
             self.collision_checker.ignore_transport_object = True
@@ -562,7 +565,6 @@ class MainWindow:
             self.update_status("Closing gripper at object...")
             if hasattr(self.arm_controller, 'close_gripper'):
                 self.arm_controller.close_gripper()
-            import time
             time.sleep(0.5)
 
             # 从现在开始忽略物体碰撞（因为已经抓取）
@@ -588,6 +590,9 @@ class MainWindow:
             # 可视化第二段路径（绿色）
             self._visualize_path_segment(optimized_path_object_to_a, [0, 1, 0], "To A")
 
+            # 可视化后添加小延时，让控制器稳定
+            time.sleep(0.1)
+
             # 执行第二段路径
             self.update_status("Stage 2: Moving to point A...")
             success = self.path_executor.execute_path(optimized_path_object_to_a, gripper_action=None)
@@ -611,6 +616,9 @@ class MainWindow:
             # 可视化第三段路径（蓝色）
             self._visualize_path_segment(optimized_path_a_to_b, [0, 0, 1], "To B")
 
+            # 可视化后添加小延时，让控制器稳定
+            time.sleep(0.1)
+
             # 执行第三段路径
             self.update_status("Stage 3: Moving to point B...")
             success = self.path_executor.execute_path(optimized_path_a_to_b, gripper_action=None)
@@ -629,7 +637,6 @@ class MainWindow:
             self.update_status("All three stages completed successfully!")
 
         except Exception as e:
-            import traceback
             self.update_status(f"Execution error: {str(e)}")
             print("Full traceback:")
             traceback.print_exc()
@@ -644,9 +651,6 @@ class MainWindow:
         """可视化单个路径段 - 使用简单的线段连接路径点"""
         if not hasattr(self, 'path_visualization'):
             self.path_visualization = []
-
-        # 导入numpy用于插值计算
-        import numpy as np
 
         # 直接使用路径点的末端位置来绘制，避免移动机械臂
         # 使用PyBullet IK来获取每个配置的末端位置
@@ -798,7 +802,6 @@ class MainWindow:
     
     def update_status(self, message: str):
         """Update status display with copyable text"""
-        import time
         if hasattr(self, 'log_text'):
             # Enable text widget to add content
             self.log_text.config(state=tk.NORMAL)
