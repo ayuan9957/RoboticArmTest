@@ -135,28 +135,40 @@ class ArmController:
         except Exception as e:
             raise RuntimeError(f"Forward kinematics calculation failed: {e}")
     
-    def inverse_kinematics(self, target_position: List[float], 
+    def inverse_kinematics(self, target_position: List[float],
                           target_orientation: List[float] = None,
                           seed_angles: List[float] = None) -> Optional[List[float]]:
         """Calculate inverse kinematics from target pose to joint positions"""
         self._ensure_initialized()
-        
+
         # Use current joint angles as seed if not provided
         if seed_angles is None:
             seed_angles = self.get_current_joint_positions()
-        
+
         try:
-            joint_angles = self.kinematics_engine.inverse_kinematics(
-                target_position, target_orientation, seed_angles
+            # 使用PyBullet的IK求解器以确保与仿真环境的一致性
+            import pybullet as p
+
+            pb_solution = p.calculateInverseKinematics(
+                self.robot_loader.robot_id,
+                self.robot_loader.end_effector_index,
+                target_position,
+                targetOrientation=target_orientation,
+                maxNumIterations=100,
+                residualThreshold=0.001,
+                physicsClientId=self.physics_client
             )
-            
+
+            # 转换为列表并截取正确的关节数量
+            joint_angles = list(pb_solution)[:self.kinematics_engine.get_num_joints()]
+
             # Validate solution if found
             if joint_angles is not None:
                 if not self.validate_joint_configuration(joint_angles):
                     return None
-            
+
             return joint_angles
-            
+
         except Exception as e:
             raise RuntimeError(f"Inverse kinematics calculation failed: {e}")
     
