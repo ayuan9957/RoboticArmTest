@@ -43,6 +43,10 @@ PATH_EXECUTION_DELAY = 0.03  # 每个路径点的延时（秒）
 KEYPOINT_PAUSE_TIME = 1.0  # 关键点停留时间（秒）
 PATH_COLOR = [0.2, 0.5, 0.2]  # 路径颜色（暗绿色）
 
+# 物体检测和抓取参数
+TASK_MARKER_RADIUS = 0.05  # 任务标记球体半径（米）
+OBJECT_ATTACHMENT_OFFSET = 0.05  # 物体附着时的偏移量（米）- 物体在末端下方5cm
+
 
 class MainWindow:
     def __init__(self):
@@ -366,7 +370,7 @@ class MainWindow:
             try:
                 p.stepSimulation(physicsClientId=self.physics_client)
                 # Get timestep from config
-                timestep = self.config_loader.get_full_config().get('simulation', {}).get('timestep', 0.01)
+                timestep = self.config_loader.get_full_config().get('simulation', {}).get('timestep')
                 time.sleep(timestep)
             except Exception as e:
                 self.update_status(f"Simulation error: {e}")
@@ -550,6 +554,9 @@ class MainWindow:
             transport_object_config = self.config_loader.get_full_config()['transport_object']
             object_position = transport_object_config['initial_position']
 
+            # 获取位置容差配置
+            position_tolerance = self.config_loader.get_full_config()['path_planning']['execution']['position_tolerance']
+
             # 清除旧的可视化
             self._clear_visualizations()
 
@@ -640,7 +647,7 @@ class MainWindow:
                     dist_to_object = ((pos[0] - object_position[0])**2 +
                                     (pos[1] - object_position[1])**2 +
                                     (pos[2] - object_position[2])**2)**0.5
-                    if dist_to_object < 0.05:  # 5cm容差
+                    if dist_to_object < position_tolerance:
                         object_idx = i
 
                 # 检查是否接近A点
@@ -648,7 +655,7 @@ class MainWindow:
                     dist_to_a = ((pos[0] - point_a[0])**2 +
                                (pos[1] - point_a[1])**2 +
                                (pos[2] - point_a[2])**2)**0.5
-                    if dist_to_a < 0.05:  # 5cm容差
+                    if dist_to_a < position_tolerance:
                         a_idx = i
 
             # 执行路径，在关键点停留
@@ -671,7 +678,7 @@ class MainWindow:
                         )
                         # 更新物体位置（稍微偏移以模拟抓取）
                         object_pos = list(end_effector_state[0])
-                        object_pos[2] -= 0.05  # 物体在末端下方5cm
+                        object_pos[2] -= OBJECT_ATTACHMENT_OFFSET
                         p.resetBasePositionAndOrientation(
                             self.environment.transport_object_id,
                             object_pos,
@@ -904,7 +911,7 @@ class MainWindow:
         # 物体标记 - 橙色
         sphere_obj = p.createVisualShape(
             p.GEOM_SPHERE,
-            radius=0.05,
+            radius=TASK_MARKER_RADIUS,
             rgbaColor=[1, 0.5, 0, 0.8],
             physicsClientId=self.physics_client
         )
@@ -918,7 +925,7 @@ class MainWindow:
         # A点标记 - 黄色
         sphere_a = p.createVisualShape(
             p.GEOM_SPHERE,
-            radius=0.05,
+            radius=TASK_MARKER_RADIUS,
             rgbaColor=[1, 1, 0, 0.8],
             physicsClientId=self.physics_client
         )
@@ -932,7 +939,7 @@ class MainWindow:
         # B点标记 - 红色
         sphere_b = p.createVisualShape(
             p.GEOM_SPHERE,
-            radius=0.05,
+            radius=TASK_MARKER_RADIUS,
             rgbaColor=[1, 0, 0, 0.8],
             physicsClientId=self.physics_client
         )
