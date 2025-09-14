@@ -577,10 +577,36 @@ class MainWindow:
             # 规划完整路径（忽略物体碰撞，因为要抓取它）
             self.collision_checker.ignore_transport_object = True
 
-            # 分段规划然后合并
-            path1 = self.path_planner.plan_auto(saved_joint_positions, config_object)
-            path2 = self.path_planner.plan_auto(config_object, config_a)
-            path3 = self.path_planner.plan_auto(config_a, config_b)
+            # 分段规划然后合并（允许部分路径失败）
+            try:
+                path1 = self.path_planner.plan_auto(saved_joint_positions, config_object)
+            except Exception as e:
+                self.update_status(f"Warning: Cannot plan path to object: {e}")
+                # 检查碰撞对
+                has_collision, collision_pairs = self.collision_checker.check_collision_detailed(config_object)
+                if has_collision and collision_pairs:
+                    self._visualize_collision_points(collision_pairs)
+                path1 = [saved_joint_positions, config_object]  # 直接尝试移动
+
+            try:
+                path2 = self.path_planner.plan_auto(config_object, config_a)
+            except Exception as e:
+                self.update_status(f"Warning: Cannot plan path to A: {e}")
+                # 检查碰撞对
+                has_collision, collision_pairs = self.collision_checker.check_collision_detailed(config_a)
+                if has_collision and collision_pairs:
+                    self._visualize_collision_points(collision_pairs)
+                path2 = [config_object, config_a]  # 直接尝试移动
+
+            try:
+                path3 = self.path_planner.plan_auto(config_a, config_b)
+            except Exception as e:
+                self.update_status(f"Warning: Cannot plan path to B: {e}")
+                # 检查碰撞对
+                has_collision, collision_pairs = self.collision_checker.check_collision_detailed(config_b)
+                if has_collision and collision_pairs:
+                    self._visualize_collision_points(collision_pairs)
+                path3 = [config_a, config_b]  # 直接尝试移动
 
             # 合并路径（去除重复点）
             full_path = path1[:-1] + path2[:-1] + path3
@@ -628,6 +654,7 @@ class MainWindow:
             # 执行路径，在关键点停留
             object_attached = False  # 标记物体是否已吸附
             for i, config in enumerate(optimized_path):
+                # 直接尝试移动，物理引擎会自动处理碰撞
                 self.arm_controller.set_joint_positions(config)
 
                 # 执行仿真步进
@@ -785,6 +812,62 @@ class MainWindow:
 
         self.update_status(f"Visualized {label} path: {len(path)} waypoints")
 
+    def _visualize_collision_points(self, collision_pairs):
+        """将碰撞的物体双方显示为红色"""
+        if not hasattr(self, 'original_colors'):
+            self.original_colors = {}
+
+        # 获取机器人ID
+        robot_id = self.arm_controller.robot_loader.robot_id
+
+        # 遍历碰撞对
+        for robot_link, obstacle_id, obstacle_link in collision_pairs:
+            # 标记机器人link为红色
+            if robot_link >= 0:
+                # 保存原始颜色
+                key = (robot_id, robot_link)
+                if key not in self.original_colors:
+                    visual_data = p.getVisualShapeData(robot_id, physicsClientId=self.physics_client)
+                    for data in visual_data:
+                        if data[1] == robot_link:  # data[1]是linkIndex
+                            self.original_colors[key] = data[7]  # data[7]是rgbaColor
+                            break
+
+                # 设置为红色
+                p.changeVisualShape(
+                    robot_id,
+                    robot_link,
+                    rgbaColor=[1, 0, 0, 1],  # 红色
+                    physicsClientId=self.physics_client
+                )
+
+            # 标记障碍物为红色
+            if obstacle_id >= 0:
+                # 保存原始颜色
+                key = (obstacle_id, obstacle_link)
+                if key not in self.original_colors:
+                    visual_data = p.getVisualShapeData(obstacle_id, physicsClientId=self.physics_client)
+                    if visual_data:
+                        self.original_colors[key] = visual_data[0][7]  # 保存基体颜色
+
+                # 设置为红色
+                if obstacle_link < 0:  # 基体
+                    p.changeVisualShape(
+                        obstacle_id,
+                        -1,
+                        rgbaColor=[1, 0, 0, 1],  # 红色
+                        physicsClientId=self.physics_client
+                    )
+                else:  # 特定link
+                    p.changeVisualShape(
+                        obstacle_id,
+                        obstacle_link,
+                        rgbaColor=[1, 0, 0, 1],  # 红色
+                        physicsClientId=self.physics_client
+                    )
+
+        self.update_status(f"Highlighted {len(collision_pairs)} collision pairs in red")
+
     def _clear_visualizations(self):
         """清除所有可视化元素"""
         # 清除路径线条
@@ -798,6 +881,20 @@ class MainWindow:
             for marker_id in self.point_markers:
                 p.removeBody(marker_id)
             self.point_markers = []
+
+        # 恢复原始颜色
+        if hasattr(self, 'original_colors'):
+            for (body_id, link_index), color in self.original_colors.items():
+                try:
+                    p.changeVisualShape(
+                        body_id,
+                        link_index,
+                        rgbaColor=color,
+                        physicsClientId=self.physics_client
+                    )
+                except:
+                    pass  # 物体可能已被删除
+            self.original_colors = {}
 
     def _add_point_markers(self, object_pos, point_a_pos, point_b_pos):
         """添加任务点标记"""

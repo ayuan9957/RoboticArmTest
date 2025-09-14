@@ -56,7 +56,7 @@ class CollisionChecker:
 
         state_id = p.saveState(physicsClientId=self.physics_client)
         try:
-            # 将机器人打到“试配置”（仅状态，不经电机/动力学）
+            # 将机器人打到"试配置"（仅状态，不经电机/动力学）
             joint_indices = self.robot_loader.joint_indices
             if len(joint_config) != len(joint_indices):
                 return True
@@ -100,6 +100,71 @@ class CollisionChecker:
                         return True
 
             return False
+        finally:
+            p.restoreState(state_id, physicsClientId=self.physics_client)
+
+    def check_collision_detailed(self, joint_config: List[float]) -> Tuple[bool, List[Tuple[int, int, int]]]:
+        """检测碰撞并返回碰撞的物体对（机器人link索引，障碍物ID，障碍物link索引）"""
+        collision_pairs = []
+
+        if not self.arm_controller.validate_joint_configuration(joint_config):
+            return True, collision_pairs
+
+        state_id = p.saveState(physicsClientId=self.physics_client)
+        try:
+            # 设置关节配置
+            joint_indices = self.robot_loader.joint_indices
+            if len(joint_config) != len(joint_indices):
+                return True, collision_pairs
+
+            for i, jid in enumerate(joint_indices):
+                p.resetJointState(self.robot_id, jid, float(joint_config[i]), physicsClientId=self.physics_client)
+
+            # 触发碰撞检测
+            try:
+                p.performCollisionDetection(physicsClientId=self.physics_client)
+            except Exception:
+                pass
+
+            has_collision = False
+
+            # 自碰撞
+            contact_points = p.getContactPoints(self.robot_id, self.robot_id, physicsClientId=self.physics_client)
+            if contact_points:
+                has_collision = True
+                for cp in contact_points:
+                    # cp[3]是linkA索引, cp[4]是linkB索引
+                    collision_pairs.append((int(cp[3]), self.robot_id, int(cp[4])))
+
+            # 环境碰撞
+            for obs_id in self._iter_obstacles():
+                cps = p.getClosestPoints(
+                    self.robot_id,
+                    int(obs_id),
+                    distance=float(max(0.0, self.safety_margin)),
+                    physicsClientId=self.physics_client,
+                )
+                if cps:
+                    has_collision = True
+                    for cp in cps:
+                        # cp[3]是机器人link索引
+                        collision_pairs.append((int(cp[3]), int(obs_id), -1))
+
+            # 地面碰撞
+            if self.environment.ground_plane_id is not None:
+                cps = p.getClosestPoints(
+                    self.robot_id,
+                    self.environment.ground_plane_id,
+                    distance=float(max(0.0, self.safety_margin)),
+                    physicsClientId=self.physics_client,
+                )
+                for cp in cps:
+                    if int(cp[3]) > 0:  # 排除基座
+                        has_collision = True
+                        collision_pairs.append((int(cp[3]), self.environment.ground_plane_id, -1))
+
+            return has_collision, collision_pairs
+
         finally:
             p.restoreState(state_id, physicsClientId=self.physics_client)
 
