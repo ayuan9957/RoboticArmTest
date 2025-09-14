@@ -2,7 +2,7 @@
 """
 Robotic Arm Controller
 
-Unified control interface that integrates KDL kinematics engine with PyBullet simulation.
+Unified control interface using PyBullet simulation.
 Provides high-level arm control, workspace validation, and path planning support.
 """
 
@@ -12,21 +12,19 @@ import time
 import math
 import pybullet as p
 
-from .kinematics import KinematicsEngine, create_kinematics_engine
 from .robot_loader import RobotLoader
 from ..config_loader import ConfigLoader
 
 
 class ArmController:
-    """Unified robotic arm controller integrating KDL kinematics with PyBullet simulation"""
-    
+    """Unified robotic arm controller using PyBullet simulation"""
+
     def __init__(self, config_loader: ConfigLoader, physics_client: int):
-        """Initialize arm controller with KDL and PyBullet integration"""
+        """Initialize arm controller with PyBullet"""
         self.config_loader = config_loader
         self.physics_client = physics_client
-        
+
         # Core components
-        self.kinematics_engine: Optional[KinematicsEngine] = None
         self.robot_loader: Optional[RobotLoader] = None
         
         # Configuration
@@ -42,20 +40,17 @@ class ArmController:
         self._validate_consistency()
         
     def _initialize_components(self) -> None:
-        """Initialize KDL kinematics engine and PyBullet robot loader"""
+        """Initialize PyBullet robot loader"""
         try:
-            # Initialize KDL kinematics engine
-            self.kinematics_engine = create_kinematics_engine(self.config_loader)
-            
             # Initialize PyBullet robot loader
             self.robot_loader = RobotLoader(self.config_loader, self.physics_client)
             robot_id = self.robot_loader.load_robot()
-            
+
             # Store home position from config or use zeros
-            num_joints = self.kinematics_engine.get_num_joints()
+            num_joints = self.robot_loader.get_dof()
             robot_config = self.config_loader.get_robot_config()
             self.home_position = robot_config.get('initial_joint_positions', [0.0] * num_joints)
-            
+
             # Ensure home position length matches DOF
             if len(self.home_position) != num_joints:
                 self.home_position = [0.0] * num_joints
@@ -66,23 +61,13 @@ class ArmController:
             raise RuntimeError(f"Failed to initialize arm controller components: {e}")
     
     def _validate_consistency(self) -> None:
-        """Validate consistency between KDL and PyBullet components"""
+        """Validate component initialization"""
         if not self.is_initialized:
             raise RuntimeError("Components not initialized")
-        
-        # Check DOF consistency
-        kdl_dof = self.kinematics_engine.get_num_joints()
-        pybullet_dof = self.robot_loader.get_dof()
-        
-        if kdl_dof != pybullet_dof:
-            raise RuntimeError(f"DOF mismatch: KDL={kdl_dof}, PyBullet={pybullet_dof}")
-        
-        # Validate joint limits consistency
-        kdl_limits = self.kinematics_engine.get_joint_limits()
-        pybullet_limits = self.robot_loader.get_joint_limits()
-        
-        if len(kdl_limits) != len(pybullet_limits):
-            raise RuntimeError("Joint limits count mismatch between KDL and PyBullet")
+
+        # Check that robot is loaded
+        if self.robot_loader.robot_id is None:
+            raise RuntimeError("Robot not loaded")
 
 
     
@@ -147,7 +132,7 @@ class ArmController:
             )
 
             # 转换为列表并截取正确的关节数量
-            joint_angles = list(pb_solution)[:self.kinematics_engine.get_num_joints()]
+            joint_angles = list(pb_solution)[:self.robot_loader.get_dof()]
 
             # Validate solution if found
             if joint_angles is not None:
@@ -202,12 +187,31 @@ class ArmController:
         except Exception as e:
             raise RuntimeError(f"Jacobian computation failed: {e}")
     
+    def get_joint_limits(self) -> List[Tuple[float, float]]:
+        """Get joint limits as a list of tuples (min, max) for compatibility"""
+        self._ensure_initialized()
+
+        # Get joint limits from robot_loader (returns dict)
+        joint_limits_dict = self.robot_loader.get_joint_limits()
+
+        # Convert to list of tuples in the order of joint_indices
+        joint_limits = []
+        for joint_idx in self.robot_loader.joint_indices:
+            joint_name = self.robot_loader.joint_info[joint_idx]['name']
+            if joint_name in joint_limits_dict:
+                joint_limits.append(joint_limits_dict[joint_name])
+            else:
+                # Default limits if not found
+                joint_limits.append((-3.14159, 3.14159))
+
+        return joint_limits
+
     def validate_joint_configuration(self, joint_positions: List[float]) -> bool:
         """Validate if joint configuration is within limits and feasible"""
         self._ensure_initialized()
 
         # 使用PyBullet检查关节限制
-        if len(joint_positions) != self.kinematics_engine.get_num_joints():
+        if len(joint_positions) != self.robot_loader.get_dof():
             return False
 
         # 检查每个关节是否在限制范围内
@@ -385,10 +389,10 @@ class ArmController:
         self._ensure_initialized()
         
         return {
-            'num_joints': self.kinematics_engine.get_num_joints(),
-            'base_link': self.kinematics_engine.base_link,
-            'end_link': self.kinematics_engine.end_link,
-            'joint_limits': self.kinematics_engine.get_joint_limits(),
+            'num_joints': self.robot_loader.get_dof(),
+            'base_link': 'base_link',  # Using default name
+            'end_link': 'end_effector',  # Using default name
+            'joint_limits': self.get_joint_limits(),
             'joint_names': self.robot_loader.get_joint_names(),
             'current_pose': self.get_current_pose(),
             'current_joint_positions': self.get_current_joint_positions(),
@@ -432,8 +436,8 @@ class ArmController:
         if not self.is_initialized:
             raise RuntimeError("ArmController not initialized. Call initialization first.")
         
-        if self.kinematics_engine is None:
-            raise RuntimeError("KDL kinematics engine not initialized")
+        if self.robot_loader is None or self.robot_loader.robot_id is None:
+            raise RuntimeError("Robot not initialized")
         
         if self.robot_loader is None:
             raise RuntimeError("Robot loader not initialized")
@@ -443,7 +447,7 @@ class ArmController:
         """Sample a random valid joint configuration within limits"""
         self._ensure_initialized()
         
-        joint_limits = self.kinematics_engine.get_joint_limits()
+        joint_limits = self.get_joint_limits()
         
         for _ in range(max_attempts):
             # Generate random joint positions within limits

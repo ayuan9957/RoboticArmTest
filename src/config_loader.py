@@ -2,6 +2,8 @@ import json
 import os
 from typing import Dict, Any, Optional
 
+# 配置验证常量
+COORDINATE_DIMENSION = 3  # 3D坐标维度
 
 class ConfigLoader:
     _instance: Optional['ConfigLoader'] = None
@@ -54,17 +56,17 @@ class ConfigLoader:
         if not os.path.exists(model_path):
             raise FileNotFoundError(f"Robot model file not found: {model_path}")
         
-        if 'base_position' not in robot_config or len(robot_config['base_position']) != 3:
-            raise ValueError("Robot base_position must contain 3 coordinate values")
+        if 'base_position' not in robot_config or len(robot_config['base_position']) != COORDINATE_DIMENSION:
+            raise ValueError(f"Robot base_position must contain {COORDINATE_DIMENSION} coordinate values")
         
-        if 'base_orientation' not in robot_config or len(robot_config['base_orientation']) != 3:
-            raise ValueError("Robot base_orientation must contain 3 angle values")
+        if 'base_orientation' not in robot_config or len(robot_config['base_orientation']) != COORDINATE_DIMENSION:
+            raise ValueError(f"Robot base_orientation must contain {COORDINATE_DIMENSION} angle values")
     
     def _validate_wall_config(self) -> None:
         wall_config = self._config['wall']
         
-        if 'position' not in wall_config or len(wall_config['position']) != 3:
-            raise ValueError("Wall position must contain 3 coordinate values")
+        if 'position' not in wall_config or len(wall_config['position']) != COORDINATE_DIMENSION:
+            raise ValueError(f"Wall position must contain {COORDINATE_DIMENSION} coordinate values")
         
         if 'dimensions' not in wall_config:
             raise ValueError("Wall config missing dimensions")
@@ -80,8 +82,8 @@ class ConfigLoader:
     def _validate_hole_config(self) -> None:
         hole_config = self._config['hole']
         
-        if 'position_relative_to_wall' not in hole_config or len(hole_config['position_relative_to_wall']) != 3:
-            raise ValueError("Hole position_relative_to_wall must contain 3 coordinate values")
+        if 'position_relative_to_wall' not in hole_config or len(hole_config['position_relative_to_wall']) != COORDINATE_DIMENSION:
+            raise ValueError(f"Hole position_relative_to_wall must contain {COORDINATE_DIMENSION} coordinate values")
         
         if 'dimensions' not in hole_config:
             raise ValueError("Hole config missing dimensions")
@@ -101,14 +103,14 @@ class ConfigLoader:
                 raise ValueError(f"Task points missing {point_name}")
             
             point = task_points[point_name]
-            if 'position' not in point or len(point['position']) != 3:
-                raise ValueError(f"{point_name} position must contain 3 coordinate values")
+            if 'position' not in point or len(point['position']) != COORDINATE_DIMENSION:
+                raise ValueError(f"{point_name} position must contain {COORDINATE_DIMENSION} coordinate values")
     
     def _validate_transport_object_config(self) -> None:
         obj_config = self._config['transport_object']
         
-        if 'initial_position' not in obj_config or len(obj_config['initial_position']) != 3:
-            raise ValueError("Transport object initial_position must contain 3 coordinate values")
+        if 'initial_position' not in obj_config or len(obj_config['initial_position']) != COORDINATE_DIMENSION:
+            raise ValueError(f"Transport object initial_position must contain {COORDINATE_DIMENSION} coordinate values")
         
         if 'dimensions' not in obj_config:
             raise ValueError("Transport object config missing dimensions")
@@ -129,8 +131,8 @@ class ConfigLoader:
         if 'timestep' not in sim_config or sim_config['timestep'] <= 0:
             raise ValueError("Simulation timestep must be greater than 0")
         
-        if 'gravity' not in sim_config or len(sim_config['gravity']) != 3:
-            raise ValueError("Simulation gravity must contain 3 components")
+        if 'gravity' not in sim_config or len(sim_config['gravity']) != COORDINATE_DIMENSION:
+            raise ValueError(f"Simulation gravity must contain {COORDINATE_DIMENSION} components")
     
     def get_robot_config(self) -> Dict[str, Any]:
         return self._config['robot'].copy()

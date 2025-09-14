@@ -25,6 +25,7 @@ SEARCH_RADIUS = 0.5
 HOLE_BIAS_RATE = 0.3
 ENFORCE_HOLE_CROSSING = False
 GOAL_TOLERANCE = 0.01  # 目标到达精度容差（弧度）
+CACHE_SIZE_RATIO = 50  # 缓存大小比例（最大迭代次数除以此值）
 
 
 class TreeNode:
@@ -123,12 +124,12 @@ class AIRRTStarPlanner:
         self.hole_strategy = HoleCrossingStrategy(arm_controller, environment, config_loader)
         
         # 获取关节限位
-        self.joint_limits = arm_controller.kinematics_engine.get_joint_limits()
+        self.joint_limits = arm_controller.get_joint_limits()
         self.dof = len(self.joint_limits)
         
         # 经验缓存（用于智能采样）
         self.success_configs = []  # 成功路径上的配置
-        self.max_cache_size = self.max_iterations // 50  # 缓存大小为最大迭代次数的2%
+        self.max_cache_size = self.max_iterations // CACHE_SIZE_RATIO  # 缓存大小为最大迭代次数的2%
     
     def plan(self, start_config: List[float], goal_config: List[float]) -> List[List[float]]:
         """

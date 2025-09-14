@@ -48,7 +48,7 @@ class PathOptimizer:
         self.check_resolution = collision_config['check_resolution']
         
         # 获取关节数量
-        self.dof = self.arm_controller.kinematics_engine.get_num_joints()
+        self.dof = self.arm_controller.robot_loader.get_dof()
         
         # 路径最小点数（起点+终点）
         self.min_path_points = len(["start", "end"])  # 从逻辑推导：路径至少需要起点和终点

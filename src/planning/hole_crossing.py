@@ -38,7 +38,7 @@ class HoleCrossingStrategy:
         self.wall_info = self.environment.get_wall_info()
         
         # 获取机械臂自由度
-        self.dof = self.arm_controller.kinematics_engine.get_num_joints()
+        self.dof = self.arm_controller.robot_loader.get_dof()
     
     def compute_passage_waypoints(self) -> List[Tuple[List[float], Optional[List[float]]]]:
         """
@@ -124,7 +124,7 @@ class HoleCrossingStrategy:
                 return joint_sample
         
         # 随机采样
-        joint_limits = self.arm_controller.kinematics_engine.get_joint_limits()
+        joint_limits = self.arm_controller.get_joint_limits()
         joint_sample = []
         for lower, upper in joint_limits:
             joint_sample.append(random.uniform(lower, upper))
