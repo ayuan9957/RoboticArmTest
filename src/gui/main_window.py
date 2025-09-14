@@ -501,11 +501,8 @@ class MainWindow:
         print("=" * 50)
 
     def execute_three_stages(self):
-        """执行三阶段任务：当前位置→物体→A点→B点"""
-        self.update_status("Starting three-stage execution...")
-
-        # 点击按钮后立即打印坐标
-        self._print_debug_coordinates("点击路径执行按钮后")
+        """执行完整路径：当前位置→物体→A点→B点"""
+        self.update_status("Starting full path execution...")
 
         # 暂停仿真以避免规划期间的副作用
         was_running = self.simulation_running
@@ -523,118 +520,100 @@ class MainWindow:
             # 清除旧的可视化
             self._clear_visualizations()
 
-            # ===================
-            # 第一阶段：当前位置 → 物体
-            # ===================
-            self.update_status("Stage 1: Planning path from current position to object...")
+            self.update_status("Planning complete path: Current → Object → A → B...")
 
             # 获取当前关节配置
             current_config = self.arm_controller.get_current_joint_positions()
 
-            # 计算物体位置的逆运动学
+            # 计算各点的逆运动学
             config_object = self.arm_controller.inverse_kinematics(object_position, seed_angles=current_config)
             if config_object is None:
                 raise RuntimeError("Cannot find joint configuration for object position")
 
-            # 规划路径（忽略物体碰撞）
-            self.collision_checker.ignore_transport_object = True
-            try:
-                path_to_object = self.path_planner.plan_auto(current_config, config_object)
-                optimized_path_to_object = self.path_optimizer.optimize_path(path_to_object, self.collision_checker)
-            finally:
-                self.collision_checker.ignore_transport_object = False
-
-            # 可视化第一段路径（紫色）
-            self._visualize_path_segment(optimized_path_to_object, [0.8, 0, 0.8], "To Object")
-
-            # 可视化后添加小延时，让控制器稳定
-            time.sleep(0.1)
-
-            # 执行第一段路径
-            self.update_status("Stage 1: Moving to object...")
-            self.collision_checker.ignore_transport_object = True
-            try:
-                success = self.path_executor.execute_path(optimized_path_to_object, gripper_action=None)
-            finally:
-                self.collision_checker.ignore_transport_object = False
-
-            if not success:
-                raise RuntimeError("Stage 1 failed: Could not reach object")
-
-            # 抓取物体
-            self.update_status("Closing gripper at object...")
-            if hasattr(self.arm_controller, 'close_gripper'):
-                self.arm_controller.close_gripper()
-            time.sleep(0.5)
-
-            # 从现在开始忽略物体碰撞（因为已经抓取）
-            self.collision_checker.ignore_transport_object = True
-
-            # 第一段执行完毕后打印坐标
-            self._print_debug_coordinates("第一段执行完毕后")
-
-            # ===================
-            # 第二阶段：物体 → A点
-            # ===================
-            self.update_status("Stage 2: Planning path from object to point A...")
-
-            # 计算A点的逆运动学
             config_a = self.arm_controller.inverse_kinematics(point_a, seed_angles=config_object)
             if config_a is None:
                 raise RuntimeError("Cannot find joint configuration for point A")
 
-            # 规划路径
-            path_object_to_a = self.path_planner.plan_auto(config_object, config_a)
-            optimized_path_object_to_a = self.path_optimizer.optimize_path(path_object_to_a, self.collision_checker)
-
-            # 可视化第二段路径（绿色）
-            self._visualize_path_segment(optimized_path_object_to_a, [0, 1, 0], "To A")
-
-            # 可视化后添加小延时，让控制器稳定
-            time.sleep(0.1)
-
-            # 执行第二段路径
-            self.update_status("Stage 2: Moving to point A...")
-            success = self.path_executor.execute_path(optimized_path_object_to_a, gripper_action=None)
-            if not success:
-                raise RuntimeError("Stage 2 failed: Could not reach point A")
-
-            # ===================
-            # 第三阶段：A点 → B点
-            # ===================
-            self.update_status("Stage 3: Planning path from A to B...")
-
-            # 计算B点的逆运动学
             config_b = self.arm_controller.inverse_kinematics(point_b, seed_angles=config_a)
             if config_b is None:
                 raise RuntimeError("Cannot find joint configuration for point B")
 
-            # 规划路径
-            path_a_to_b = self.path_planner.plan_auto(config_a, config_b)
-            optimized_path_a_to_b = self.path_optimizer.optimize_path(path_a_to_b, self.collision_checker)
+            # 规划完整路径（忽略物体碰撞，因为要抓取它）
+            self.collision_checker.ignore_transport_object = True
 
-            # 可视化第三段路径（蓝色）
-            self._visualize_path_segment(optimized_path_a_to_b, [0, 0, 1], "To B")
+            # 分段规划然后合并
+            path1 = self.path_planner.plan_auto(current_config, config_object)
+            path2 = self.path_planner.plan_auto(config_object, config_a)
+            path3 = self.path_planner.plan_auto(config_a, config_b)
 
-            # 可视化后添加小延时，让控制器稳定
-            time.sleep(0.1)
+            # 合并路径（去除重复点）
+            full_path = path1[:-1] + path2[:-1] + path3
 
-            # 执行第三段路径
-            self.update_status("Stage 3: Moving to point B...")
-            success = self.path_executor.execute_path(optimized_path_a_to_b, gripper_action=None)
-            if not success:
-                raise RuntimeError("Stage 3 failed: Could not reach point B")
+            # 优化完整路径
+            optimized_path = self.path_optimizer.optimize_path(full_path, self.collision_checker)
 
-            # 释放物体
-            self.update_status("Opening gripper at point B...")
-            if hasattr(self.arm_controller, 'open_gripper'):
-                self.arm_controller.open_gripper()
-            time.sleep(0.5)
+            # 可视化完整路径（暗绿色）
+            self._visualize_path_segment(optimized_path, [0.2, 0.5, 0.2], "Complete Path")
 
             # 添加任务点标记
             self._add_point_markers(object_position, point_a, point_b)
 
-            self.update_status("All three stages completed successfully!")
+            # 执行完整路径
+            self.update_status("Executing complete path...")
+
+            # 记录关键点在路径中的位置
+            object_idx = None
+            a_idx = None
+
+            # 找到最接近物体和A点的路径索引
+            for i, config in enumerate(optimized_path):
+                pos, _ = self.arm_controller.forward_kinematics(config)
+
+                # 检查是否接近物体位置
+                if object_idx is None:
+                    dist_to_object = ((pos[0] - object_position[0])**2 +
+                                    (pos[1] - object_position[1])**2 +
+                                    (pos[2] - object_position[2])**2)**0.5
+                    if dist_to_object < 0.05:  # 5cm容差
+                        object_idx = i
+
+                # 检查是否接近A点
+                if a_idx is None:
+                    dist_to_a = ((pos[0] - point_a[0])**2 +
+                               (pos[1] - point_a[1])**2 +
+                               (pos[2] - point_a[2])**2)**0.5
+                    if dist_to_a < 0.05:  # 5cm容差
+                        a_idx = i
+
+            # 执行路径，在关键点停留
+            for i, config in enumerate(optimized_path):
+                self.arm_controller.set_joint_positions(config)
+
+                # 执行仿真步进（增加步进次数让动作更平滑）
+                for _ in range(20):
+                    p.stepSimulation(physicsClientId=self.arm_controller.physics_client)
+                time.sleep(0.03)  # 增加延时让移动更慢
+
+                # 在物体位置停留并抓取
+                if i == object_idx:
+                    self.update_status("Reached object, closing gripper...")
+                    if hasattr(self.arm_controller, 'close_gripper'):
+                        self.arm_controller.close_gripper()
+                    time.sleep(0.5)
+
+                # 在A点停留
+                elif i == a_idx:
+                    self.update_status("Reached point A, pausing...")
+                    time.sleep(0.5)
+
+                # 在B点（最后）释放
+                elif i == len(optimized_path) - 1:
+                    self.update_status("Reached point B, opening gripper...")
+                    if hasattr(self.arm_controller, 'open_gripper'):
+                        self.arm_controller.open_gripper()
+                    time.sleep(0.5)
+
+            self.update_status("Path execution completed successfully!")
 
         except Exception as e:
             self.update_status(f"Execution error: {str(e)}")

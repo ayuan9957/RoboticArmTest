@@ -16,6 +16,7 @@ import pybullet as p
 
 # 执行参数
 MIN_WAIT_TIME = 0.5
+SIMULATION_STEPS_PER_CONTROL = 10  # 每次控制循环的仿真步数
 
 
 class PathExecutor:
@@ -82,20 +83,20 @@ class PathExecutor:
         move_time = distance / self.velocity_scaling
         num_steps = int(move_time / self.timestep) + 1
         
-        # 
+        #
         for step in range(1, num_steps + 1):
-           
+
             ratio = step / num_steps
             interpolated = (
-                np.array(current_config) * (1 - ratio) + 
+                np.array(current_config) * (1 - ratio) +
                 np.array(target_config) * ratio
             )
-            
-            
+
+
             self.arm_controller.set_joint_positions(interpolated.tolist())
-            
+
             # 执行多次仿真步进让控制器充分收敛
-            for _ in range(10):
+            for _ in range(SIMULATION_STEPS_PER_CONTROL):
                 p.stepSimulation(physicsClientId=self.arm_controller.physics_client)
             time.sleep(self.timestep)
         
@@ -112,7 +113,7 @@ class PathExecutor:
             if final_distance <= self.position_tolerance:
                 return True
             # 执行多次仿真步进让机械臂继续收敛
-            for _ in range(10):
+            for _ in range(SIMULATION_STEPS_PER_CONTROL):
                 p.stepSimulation(physicsClientId=self.arm_controller.physics_client)
             time.sleep(self.timestep)
 

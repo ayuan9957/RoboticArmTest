@@ -64,20 +64,49 @@ def debug_path_execution():
         print(f"KDL与PyBullet误差: {kdl_pb_error:.6f}m")
         print("=" * 50)
 
-        # 设置一个简单的目标位置
-        target_position = [1.0, 0.8, 0.6]  # 简单的测试点
-        print(f"\n目标位置: {target_position}")
+        # 测试第二段的起始和目标位置
+        # 物体位置（第一段终点）
+        object_position = [0.6, 0.5, 0.5]
+        # A点位置（第二段终点）
+        point_a = [0.5, 0.5, 0.8]
 
-        # 使用逆运动学计算目标关节配置
-        target_joints = arm_controller.inverse_kinematics(target_position, None, current_joints)
+        print(f"\n测试Stage 2路径：")
+        print(f"起点（物体位置）: {object_position}")
+        print(f"终点（A点位置）: {point_a}")
+
+        # 先移动到物体位置作为起点
+        object_joints = arm_controller.inverse_kinematics(object_position, None, current_joints)
+        if object_joints is None:
+            print("❌ 无法计算物体位置的逆运动学解")
+            return
+        print(f"物体位置关节配置: {[f'{x:.3f}' for x in object_joints]}")
+
+        # 移动到物体位置
+        arm_controller.set_joint_positions(object_joints)
+        for _ in range(100):  # 等待稳定
+            p.stepSimulation(physicsClientId=physics_client)
+        time.sleep(0.5)
+
+        # 获取实际到达的位置
+        actual_start_joints = arm_controller.get_current_joint_positions()
+        print(f"实际起始关节配置: {[f'{x:.3f}' for x in actual_start_joints]}")
+
+        # 设置目标为A点
+        target_position = point_a
+
+        # 使用逆运动学计算目标关节配置（用实际位置作为seed）
+        target_joints = arm_controller.inverse_kinematics(target_position, None, actual_start_joints)
         if target_joints is None:
             print("❌ 无法计算目标位置的逆运动学解")
             return
         print(f"目标关节配置: {[f'{x:.3f}' for x in target_joints]}")
 
         print("\n=== 步骤2: 使用RRT*规划路径 ===")
-        # 规划路径
-        test_path = planner.plan(current_joints, target_joints)
+        print(f"规划起点（实际关节）: {[f'{x:.3f}' for x in actual_start_joints]}")
+        print(f"规划终点（目标关节）: {[f'{x:.3f}' for x in target_joints]}")
+
+        # 规划路径（从实际位置到目标）
+        test_path = planner.plan(actual_start_joints, target_joints)
 
         if test_path is None:
             print("❌ 路径规划失败")
@@ -109,8 +138,8 @@ def debug_path_execution():
         print("\n=== 步骤5: 使用PathExecutor执行路径（与main_window.py相同） ===")
         actual_positions = []
 
-        # 重置机械臂到起始位置
-        arm_controller.set_joint_positions(current_joints)
+        # 重置机械臂到实际起始位置（物体位置）
+        arm_controller.set_joint_positions(actual_start_joints)
         for _ in range(50):  # 等待稳定
             p.stepSimulation(physicsClientId=physics_client)
 
@@ -143,7 +172,7 @@ def debug_path_execution():
             return pb_pos
 
         # 执行路径前的坐标对比
-        print_coordinate_comparison("执行路径前", current_joints)
+        print_coordinate_comparison("执行路径前", actual_start_joints)
 
         # 使用PathExecutor执行路径（与main_window.py相同）
         print("\n开始使用PathExecutor执行路径...")
