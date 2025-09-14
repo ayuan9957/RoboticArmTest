@@ -592,31 +592,57 @@ class MainWindow:
                         a_idx = i
 
             # 执行路径，在关键点停留
+            object_attached = False  # 标记物体是否已吸附
             for i, config in enumerate(optimized_path):
                 self.arm_controller.set_joint_positions(config)
 
                 # 执行仿真步进
                 for _ in range(PATH_EXECUTION_STEPS):
                     p.stepSimulation(physicsClientId=self.arm_controller.physics_client)
+
+                    # 如果物体已吸附，让它跟随末端执行器
+                    if object_attached and self.environment.transport_object_id is not None:
+                        # 获取末端执行器位置
+                        end_effector_state = p.getLinkState(
+                            self.arm_controller.robot_loader.robot_id,
+                            self.arm_controller.robot_loader.end_effector_index,
+                            physicsClientId=self.physics_client
+                        )
+                        # 更新物体位置（稍微偏移以模拟抓取）
+                        object_pos = list(end_effector_state[0])
+                        object_pos[2] -= 0.05  # 物体在末端下方5cm
+                        p.resetBasePositionAndOrientation(
+                            self.environment.transport_object_id,
+                            object_pos,
+                            [0, 0, 0, 1],
+                            physicsClientId=self.physics_client
+                        )
+
                 time.sleep(PATH_EXECUTION_DELAY)
 
-                # 在物体位置停留并抓取
-                if i == object_idx:
-                    self.update_status("Reached object, closing gripper...")
-                    if hasattr(self.arm_controller, 'close_gripper'):
-                        self.arm_controller.close_gripper()
+                # 在物体位置停留并"吸附"
+                if i == object_idx and not object_attached:
+                    self.update_status("Reached object, attaching...")
+                    object_attached = True
                     time.sleep(KEYPOINT_PAUSE_TIME)
 
                 # 在A点停留
                 elif i == a_idx:
-                    self.update_status("Reached point A, pausing...")
+                    self.update_status("Reached point A with object...")
                     time.sleep(KEYPOINT_PAUSE_TIME)
 
                 # 在B点（最后）释放
                 elif i == len(optimized_path) - 1:
-                    self.update_status("Reached point B, opening gripper...")
-                    if hasattr(self.arm_controller, 'open_gripper'):
-                        self.arm_controller.open_gripper()
+                    self.update_status("Reached point B, releasing object...")
+                    object_attached = False
+                    # 将物体放置在B点位置
+                    if self.environment.transport_object_id is not None:
+                        p.resetBasePositionAndOrientation(
+                            self.environment.transport_object_id,
+                            point_b,
+                            [0, 0, 0, 1],
+                            physicsClientId=self.physics_client
+                        )
                     time.sleep(KEYPOINT_PAUSE_TIME)
 
             # 显示最终位置和误差

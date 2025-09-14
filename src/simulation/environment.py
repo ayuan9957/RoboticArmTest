@@ -210,30 +210,23 @@ class Environment:
         return body_id
     
     def create_transport_object(self) -> int:
-        """Create the object to be transported"""
+        """Create the object to be transported - visual only, no physics"""
         obj_config = self.transport_object_config
-        
+
         # Get object parameters
         initial_pos = obj_config['initial_position']
         dimensions = obj_config['dimensions']
-        mass = obj_config['mass']
         shape = obj_config.get('shape', 'cube')
         color = obj_config.get('material', {}).get('color', [1.0, 0.0, 0.0, 1.0])
-        
+
         if shape == 'cube':
-            # Create cube
+            # Create cube - VISUAL ONLY
             half_extents = [
                 dimensions['width'] / 2,
                 dimensions['height'] / 2,
                 dimensions['depth'] / 2
             ]
-            
-            collision_shape = p.createCollisionShape(
-                p.GEOM_BOX,
-                halfExtents=half_extents,
-                physicsClientId=self.physics_client
-            )
-            
+
             visual_shape = p.createVisualShape(
                 p.GEOM_BOX,
                 halfExtents=half_extents,
@@ -242,16 +235,16 @@ class Environment:
             )
         else:
             raise ValueError(f"Unsupported transport object shape: {shape}")
-        
-        # Create multi-body
+
+        # Create multi-body - NO COLLISION, NO MASS
         self.transport_object_id = p.createMultiBody(
-            baseMass=mass,
-            baseCollisionShapeIndex=collision_shape,
+            baseMass=0,  # No mass - static object
+            baseCollisionShapeIndex=-1,  # NO COLLISION
             baseVisualShapeIndex=visual_shape,
             basePosition=initial_pos,
             physicsClientId=self.physics_client
         )
-        
+
         return self.transport_object_id
     
     def setup_environment(self) -> Dict[str, Any]:
@@ -356,54 +349,44 @@ class Environment:
         """Create visual markers for task points A and B"""
         # Clear existing markers
         self._clear_task_markers()
-        
+
         # Get task points from config
         task_points = self.config_loader.get_task_points()
         point_a_pos = task_points['point_A']['position']
         point_b_pos = task_points['point_B']['position']
-        
-        # Create point A marker (green sphere)
+
+        # Create point A marker (green sphere) - NO COLLISION
         a_visual = p.createVisualShape(
             p.GEOM_SPHERE,
             radius=0.05,
             rgbaColor=[0.0, 1.0, 0.0, 0.8],  # Semi-transparent green
             physicsClientId=self.physics_client
         )
-        a_collision = p.createCollisionShape(
-            p.GEOM_SPHERE,
-            radius=0.005,  # Very small collision volume to avoid interference
-            physicsClientId=self.physics_client
-        )
         a_id = p.createMultiBody(
             baseMass=0,  # Static object
-            baseCollisionShapeIndex=a_collision,
+            baseCollisionShapeIndex=-1,  # NO COLLISION SHAPE
             baseVisualShapeIndex=a_visual,
             basePosition=point_a_pos,
             physicsClientId=self.physics_client
         )
         self.task_marker_ids['point_A'] = a_id
-        
-        # Create point B marker (red sphere)
+
+        # Create point B marker (red sphere) - NO COLLISION
         b_visual = p.createVisualShape(
             p.GEOM_SPHERE,
             radius=0.05,
             rgbaColor=[1.0, 0.0, 0.0, 0.8],  # Semi-transparent red
             physicsClientId=self.physics_client
         )
-        b_collision = p.createCollisionShape(
-            p.GEOM_SPHERE,
-            radius=0.005,
-            physicsClientId=self.physics_client
-        )
         b_id = p.createMultiBody(
             baseMass=0,
-            baseCollisionShapeIndex=b_collision,
+            baseCollisionShapeIndex=-1,  # NO COLLISION SHAPE
             baseVisualShapeIndex=b_visual,
             basePosition=point_b_pos,
             physicsClientId=self.physics_client
         )
         self.task_marker_ids['point_B'] = b_id
-        
+
         return self.task_marker_ids
     
     def reset_environment(self) -> None:

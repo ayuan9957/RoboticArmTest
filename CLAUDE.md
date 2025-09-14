@@ -302,3 +302,38 @@ wall_position = [2.0, 0.0, 1.0]          # 错误！
 **修复文件**：
 - `src/gui/main_window.py`（execute_three_stages方法）
 - `config.json`（position_tolerance调整为0.02）
+
+### 任务标记和运输物体碰撞问题（2025-09-14）✅ 已解决
+
+**问题**：GUI执行路径时出现21.1cm的巨大误差，而debug脚本只有0.3cm误差
+
+**根本原因**：
+- 任务标记（A、B点）的碰撞体干扰了机械臂控制
+- 运输物体的物理属性影响了路径执行精度
+- PyBullet的碰撞检测与关节控制产生冲突
+
+**调试过程**：
+1. 系统性对比main_window.py和debug_execution.py的差异
+2. 逐步排除环境组件：
+   - 地面：无影响 ✅
+   - 墙体：无影响 ✅
+   - 运输物体：无影响 ✅
+   - 任务标记：导致21.1cm误差 ❌
+
+**解决方案**：
+1. **任务标记改为纯视觉**：
+   - 移除碰撞体：`baseCollisionShapeIndex=-1`
+   - 保留视觉效果（绿色A点、红色B点）
+
+2. **运输物体改为视觉标记**：
+   - 移除碰撞和质量：`baseMass=0, baseCollisionShapeIndex=-1`
+   - 实现"吸附"机制：物体在机械臂到达时跟随末端执行器
+
+3. **物体吸附逻辑**：
+   - 到达物体位置时开始吸附
+   - 执行过程中物体跟随末端（偏移5cm）
+   - 到达B点时释放物体
+
+**修复文件**：
+- `src/simulation/environment.py`（create_task_markers, create_transport_object方法）
+- `src/gui/main_window.py`（execute_three_stages方法添加吸附逻辑）
