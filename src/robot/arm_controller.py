@@ -143,7 +143,8 @@ class ArmController:
 
         except Exception as e:
             raise RuntimeError(f"Inverse kinematics calculation failed: {e}")
-    
+
+
     def compute_jacobian(self, joint_positions: List[float]) -> np.ndarray:
         """Compute Jacobian matrix for given joint configuration"""
         self._ensure_initialized()

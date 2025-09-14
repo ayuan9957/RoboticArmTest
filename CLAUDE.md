@@ -205,6 +205,40 @@ wall_position = [2.0, 0.0, 1.0]          # 错误！
 - `src/planning/rrt_star.py` - 删除空文件
 - 全项目关节顺序转换验证通过
 
+### Apply按钮机械臂摇头问题（2025-09-14）✅ 已解决
+
+**问题**：修复Apply按钮后，机械臂在执行路径前会"摇头"几次，这是之前没有的现象
+
+**根本原因**：
+- 修复Apply按钮时移除了状态保存恢复机制
+- PyBullet的`calculateInverseKinematics`函数会实际移动机械臂来计算IK
+- 路径规划阶段连续计算3次IK（物体→A→B），导致机械臂摇摆
+
+**解决方案**：
+- 在IK计算前保存机械臂当前状态
+- 计算完所有IK后立即恢复机械臂状态
+- 避免创建临时机器人的复杂方案
+
+**代码实现**：
+```python
+# 保存当前机器人状态
+saved_joint_positions = self.arm_controller.get_current_joint_positions()
+
+# 计算各点的逆运动学
+config_object = self.arm_controller.inverse_kinematics(object_position, seed_angles=saved_joint_positions)
+config_a = self.arm_controller.inverse_kinematics(point_a, seed_angles=config_object)
+config_b = self.arm_controller.inverse_kinematics(point_b, seed_angles=config_a)
+
+# 立即恢复机器人状态
+self.arm_controller.set_joint_positions(saved_joint_positions)
+```
+
+**修复文件**：
+- `src/gui/main_window.py`（execute_three_stages方法，添加状态保存恢复）
+- 删除了未使用的`inverse_kinematics_static`方法
+
+**注意**：保持与Apply按钮修复的兼容性，两个功能都正常工作
+
 ## 致命错误记录（2025-09-14）- 深刻教训
 
 ### 绝对禁止的行为 - 致命错误清单

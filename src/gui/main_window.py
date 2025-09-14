@@ -295,11 +295,6 @@ class MainWindow:
         self.update_status("Applying configuration...")
         
         try:
-            # Save current robot state if exists
-            robot_state = None
-            if self.arm_controller and self.arm_controller.is_initialized:
-                robot_state = self.arm_controller.get_current_joint_states()
-            
             # Clear current environment
             if self.environment:
                 self.environment.cleanup()
@@ -326,16 +321,7 @@ class MainWindow:
             
             # Reinitialize path planning components with new arm controller
             self._initialize_planning_components()
-            
-            # Restore robot state if available
-            if robot_state:
-                try:
-                    positions = [state['position'] for state in robot_state.values()]
-                    self.arm_controller.move_to_joint_positions(positions)
-                except Exception:
-                    # State restoration failed, continue with defaults
-                    pass
-            
+
             self.update_status("Configuration applied")
             
         except Exception as e:
@@ -569,11 +555,11 @@ class MainWindow:
 
             self.update_status("Planning complete path: Current → Object → A → B...")
 
-            # 获取当前关节配置
-            current_config = self.arm_controller.get_current_joint_positions()
+            # 保存当前机器人状态
+            saved_joint_positions = self.arm_controller.get_current_joint_positions()
 
             # 计算各点的逆运动学
-            config_object = self.arm_controller.inverse_kinematics(object_position, seed_angles=current_config)
+            config_object = self.arm_controller.inverse_kinematics(object_position, seed_angles=saved_joint_positions)
             if config_object is None:
                 raise RuntimeError("Cannot find joint configuration for object position")
 
@@ -585,11 +571,14 @@ class MainWindow:
             if config_b is None:
                 raise RuntimeError("Cannot find joint configuration for point B")
 
+            # 立即恢复机器人状态
+            self.arm_controller.set_joint_positions(saved_joint_positions)
+
             # 规划完整路径（忽略物体碰撞，因为要抓取它）
             self.collision_checker.ignore_transport_object = True
 
             # 分段规划然后合并
-            path1 = self.path_planner.plan_auto(current_config, config_object)
+            path1 = self.path_planner.plan_auto(saved_joint_positions, config_object)
             path2 = self.path_planner.plan_auto(config_object, config_a)
             path3 = self.path_planner.plan_auto(config_a, config_b)
 
