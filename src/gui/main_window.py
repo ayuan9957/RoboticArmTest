@@ -35,6 +35,12 @@ DEFAULT_CAMERA_YAW = 45
 DEFAULT_CAMERA_PITCH = -30
 DEFAULT_CAMERA_TARGET = [0, 0, 0]
 
+# 路径执行参数
+PATH_EXECUTION_STEPS = 30  # 每个路径点的仿真步数（增加以提高精度）
+PATH_EXECUTION_DELAY = 0.03  # 每个路径点的延时（秒）
+KEYPOINT_PAUSE_TIME = 1.0  # 关键点停留时间（秒）
+PATH_COLOR = [0.2, 0.5, 0.2]  # 路径颜色（暗绿色）
+
 
 class MainWindow:
     def __init__(self):
@@ -552,8 +558,8 @@ class MainWindow:
             # 优化完整路径
             optimized_path = self.path_optimizer.optimize_path(full_path, self.collision_checker)
 
-            # 可视化完整路径（暗绿色）
-            self._visualize_path_segment(optimized_path, [0.2, 0.5, 0.2], "Complete Path")
+            # 可视化完整路径
+            self._visualize_path_segment(optimized_path, PATH_COLOR, "Complete Path")
 
             # 添加任务点标记
             self._add_point_markers(object_position, point_a, point_b)
@@ -589,31 +595,54 @@ class MainWindow:
             for i, config in enumerate(optimized_path):
                 self.arm_controller.set_joint_positions(config)
 
-                # 执行仿真步进（增加步进次数让动作更平滑）
-                for _ in range(20):
+                # 执行仿真步进
+                for _ in range(PATH_EXECUTION_STEPS):
                     p.stepSimulation(physicsClientId=self.arm_controller.physics_client)
-                time.sleep(0.03)  # 增加延时让移动更慢
+                time.sleep(PATH_EXECUTION_DELAY)
 
                 # 在物体位置停留并抓取
                 if i == object_idx:
                     self.update_status("Reached object, closing gripper...")
                     if hasattr(self.arm_controller, 'close_gripper'):
                         self.arm_controller.close_gripper()
-                    time.sleep(0.5)
+                    time.sleep(KEYPOINT_PAUSE_TIME)
 
                 # 在A点停留
                 elif i == a_idx:
                     self.update_status("Reached point A, pausing...")
-                    time.sleep(0.5)
+                    time.sleep(KEYPOINT_PAUSE_TIME)
 
                 # 在B点（最后）释放
                 elif i == len(optimized_path) - 1:
                     self.update_status("Reached point B, opening gripper...")
                     if hasattr(self.arm_controller, 'open_gripper'):
                         self.arm_controller.open_gripper()
-                    time.sleep(0.5)
+                    time.sleep(KEYPOINT_PAUSE_TIME)
 
-            self.update_status("Path execution completed successfully!")
+            # 显示最终位置和误差
+            final_joints = self.arm_controller.get_current_joint_positions()
+            final_pos, _ = self.arm_controller.forward_kinematics(final_joints)
+
+            # 计算误差
+            error = ((final_pos[0] - point_b[0])**2 +
+                    (final_pos[1] - point_b[1])**2 +
+                    (final_pos[2] - point_b[2])**2)**0.5
+
+            # 控制台输出
+            print(f"\n=== 执行完成 ===")
+            print(f"最终到达位置: [{final_pos[0]:.3f}, {final_pos[1]:.3f}, {final_pos[2]:.3f}]")
+            print(f"目标B点位置: [{point_b[0]:.3f}, {point_b[1]:.3f}, {point_b[2]:.3f}]")
+            print(f"执行误差: {error*100:.1f}cm")
+
+            # GUI日志输出详细信息
+            self.update_status(f"Path execution completed! Final error: {error*100:.1f}cm")
+            self.update_status(f"Target B: [{point_b[0]:.3f}, {point_b[1]:.3f}, {point_b[2]:.3f}]")
+            self.update_status(f"Actual: [{final_pos[0]:.3f}, {final_pos[1]:.3f}, {final_pos[2]:.3f}]")
+
+            # 检查误差是否超过容差
+            tolerance = self.config_loader.get_full_config()['path_planning']['execution']['position_tolerance']
+            if error > tolerance:
+                self.update_status(f"WARNING: Error {error*100:.1f}cm exceeds tolerance {tolerance*100:.1f}cm")
 
         except Exception as e:
             self.update_status(f"Execution error: {str(e)}")
