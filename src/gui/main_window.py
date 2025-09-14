@@ -1,5 +1,5 @@
 import tkinter as tk
-from tkinter import ttk, messagebox, scrolledtext
+from tkinter import ttk, messagebox, scrolledtext, filedialog
 import pybullet as p
 import pybullet_data
 import threading
@@ -21,6 +21,8 @@ from src.planning.ai_rrt_star import AIRRTStarPlanner
 from src.planning.collision_checker import CollisionChecker
 from src.planning.path_optimizer import PathOptimizer
 from src.planning.path_executor import PathExecutor
+from src.simulation.recording import SimulationRecorder
+from src.simulation.playback import SimulationPlayer
 
 # GUI设置
 DEFAULT_WINDOW_SIZE = "1200x800"
@@ -62,7 +64,11 @@ class MainWindow:
         self.collision_checker = None
         self.path_optimizer = None
         self.path_executor = None
-        
+
+        # Recording and playback components
+        self.recorder = SimulationRecorder()
+        self.player = SimulationPlayer()
+
         # Simulation state
         self.simulation_running = False
         self.simulation_thread = None
@@ -150,7 +156,42 @@ class MainWindow:
 
         tk.Label(planning_frame, text="Execute three-stage path: Current→Object→A→B",
                 font=("Arial", 9)).pack(pady=(5, 0))
-        
+
+        # Recording and Playback section
+        recording_frame = tk.LabelFrame(left_panel, text="Recording & Playback", padx=10, pady=10)
+        recording_frame.pack(fill=tk.X, pady=(0, 10))
+
+        # Recording controls
+        recording_controls = tk.Frame(recording_frame)
+        recording_controls.pack(fill=tk.X, pady=(0, 5))
+
+        self.record_btn = tk.Button(recording_controls, text="Start Recording",
+                                   command=self.toggle_recording,
+                                   bg="#E91E63", fg="white", padx=10, pady=5)
+        self.record_btn.pack(fill=tk.X)
+
+        # Playback controls
+        playback_controls = tk.Frame(recording_frame)
+        playback_controls.pack(fill=tk.X, pady=(5, 0))
+
+        self.load_btn = tk.Button(playback_controls, text="Load Recording",
+                                 command=self.load_recording_file,
+                                 padx=10, pady=5)
+        self.load_btn.pack(fill=tk.X, pady=(0, 2))
+
+        playback_buttons = tk.Frame(playback_controls)
+        playback_buttons.pack(fill=tk.X)
+
+        self.play_btn = tk.Button(playback_buttons, text="Play",
+                                 command=self.play_recording,
+                                 state=tk.DISABLED, width=8)
+        self.play_btn.pack(side=tk.LEFT, padx=(0, 2), fill=tk.X, expand=True)
+
+        self.pause_play_btn = tk.Button(playback_buttons, text="Pause",
+                                       command=self.pause_recording,
+                                       state=tk.DISABLED, width=8)
+        self.pause_play_btn.pack(side=tk.LEFT, padx=(2, 0), fill=tk.X, expand=True)
+
         # Status section
         status_frame = tk.LabelFrame(left_panel, text="Status", padx=10, pady=10)
         status_frame.pack(fill=tk.X, pady=(0, 10))
@@ -620,6 +661,9 @@ class MainWindow:
 
                 time.sleep(PATH_EXECUTION_DELAY)
 
+                # 记录当前帧数据（如果正在录制）
+                self._integrate_recording_into_execution()
+
                 # 在物体位置停留并"吸附"
                 if i == object_idx and not object_attached:
                     self.update_status("Reached object, attaching...")
@@ -846,7 +890,155 @@ class MainWindow:
             self.log_text.see(tk.END)
             # Make read-only again but still selectable
             self.log_text.config(state=tk.DISABLED)
-    
+
+    def toggle_recording(self):
+        """切换录制状态"""
+        if self.recorder.is_recording:
+            self.stop_recording()
+        else:
+            self.start_recording()
+
+    def start_recording(self):
+        """开始录制"""
+        try:
+            config = self.config_loader.get_full_config()
+            task_points = self.config_loader.get_task_points()
+
+            self.recorder.start_recording(config, task_points)
+            self.record_btn.config(text="Stop Recording", bg="#FF5722")
+            self.update_status("录制已开始")
+
+        except Exception as e:
+            messagebox.showerror("录制错误", f"无法开始录制: {str(e)}")
+
+    def stop_recording(self):
+        """停止录制"""
+        try:
+            recording_data = self.recorder.stop_recording()
+            if recording_data:
+                # 自动保存录制文件
+                filename = self.recorder.save_to_file()
+                self.update_status(f"录制已停止，保存为: {filename}")
+            else:
+                self.update_status("录制停止，无数据保存")
+
+            self.record_btn.config(text="Start Recording", bg="#E91E63")
+
+        except Exception as e:
+            messagebox.showerror("保存错误", f"无法保存录制文件: {str(e)}")
+
+    def load_recording_file(self):
+        """加载录制文件"""
+        filename = filedialog.askopenfilename(
+            title="选择录制文件",
+            filetypes=[("JSON files", "*.json"), ("All files", "*.*")]
+        )
+
+        if filename:
+            if self.player.load_recording(filename):
+                self.play_btn.config(state=tk.NORMAL)
+                self.pause_play_btn.config(state=tk.NORMAL)
+
+                metadata = self.player.get_recording_metadata()
+                timestamp = metadata.get('timestamp', '未知时间')
+                duration = metadata.get('duration', 0)
+
+                self.update_status(f"录制文件已加载: {timestamp}, 时长: {duration:.1f}秒")
+            else:
+                messagebox.showerror("加载错误", "无法加载录制文件，请检查文件格式")
+
+    def play_recording(self):
+        """开始回放录制"""
+        if self.player.start_playback():
+            self.play_btn.config(text="Stop", command=self.stop_playback)
+            self.pause_play_btn.config(state=tk.NORMAL)
+            self.update_status("开始回放录制")
+
+            # 开始回放循环
+            self._playback_loop()
+        else:
+            messagebox.showerror("回放错误", "无法开始回放，请先加载录制文件")
+
+    def pause_recording(self):
+        """暂停/恢复回放"""
+        if self.player.is_paused:
+            self.player.resume_playback()
+            self.pause_play_btn.config(text="Pause")
+            self.update_status("回放已恢复")
+        else:
+            self.player.pause_playback()
+            self.pause_play_btn.config(text="Resume")
+            self.update_status("回放已暂停")
+
+    def stop_playback(self):
+        """停止回放"""
+        self.player.stop_playback()
+        self.play_btn.config(text="Play", command=self.play_recording)
+        self.pause_play_btn.config(text="Pause", state=tk.DISABLED)
+        self.update_status("回放已停止")
+
+    def _playback_loop(self):
+        """回放循环（在主线程中运行）"""
+        if not self.player.is_playing:
+            return
+
+        # 应用当前帧到仿真环境
+        try:
+            transport_object_id = getattr(self.environment, 'transport_object_id', None)
+            self.player.apply_frame_to_simulation(
+                self.arm_controller,
+                self.physics_client,
+                self.arm_controller.robot_loader.robot_id if self.arm_controller and self.arm_controller.robot_loader else None,
+                transport_object_id
+            )
+
+            # 执行仿真步进
+            p.stepSimulation(physicsClientId=self.physics_client)
+
+        except Exception as e:
+            self.update_status(f"回放错误: {str(e)}")
+            self.stop_playback()
+            return
+
+        # 继续下一帧
+        if self.player.is_playing:
+            self.root.after(33, self._playback_loop)  # 约30fps
+        else:
+            self.stop_playback()
+
+    def _integrate_recording_into_execution(self):
+        """将录制功能集成到路径执行中"""
+        if not self.recorder.is_recording:
+            return
+
+        # 记录当前帧数据
+        try:
+            joint_positions = self.arm_controller.get_current_joint_positions()
+
+            transport_object_config = self.config_loader.get_full_config()['transport_object']
+            object_position = transport_object_config['initial_position']
+
+            # 如果物体已被吸附，获取其当前位置
+            if hasattr(self, 'environment') and hasattr(self.environment, 'transport_object_id'):
+                if self.environment.transport_object_id is not None:
+                    object_state = p.getBasePositionAndOrientation(
+                        self.environment.transport_object_id,
+                        physicsClientId=self.physics_client
+                    )
+                    object_position = list(object_state[0])
+
+            self.recorder.record_frame(
+                joint_positions,
+                object_position,
+                self.physics_client,
+                self.arm_controller.robot_loader.robot_id,
+                self.arm_controller.robot_loader.end_effector_index
+            )
+
+        except Exception as e:
+            # 静默处理录制错误，不影响主执行流程
+            pass
+
     def on_closing(self):
         """Handle window closing"""
         if messagebox.askokcancel("Quit", "Do you want to quit the simulation?"):
