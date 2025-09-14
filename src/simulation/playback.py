@@ -255,3 +255,11 @@ class SimulationPlayer:
                 events.append(event)
 
         return events
+
+    def get_planned_path(self) -> Optional[List[List[float]]]:
+        """获取录制的规划路径"""
+        if not self.recording_data:
+            return None
+
+        path_data = self.recording_data.get("path_data", {})
+        return path_data.get("planned_path", None)

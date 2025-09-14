@@ -591,6 +591,10 @@ class MainWindow:
             # 可视化完整路径
             self._visualize_path_segment(optimized_path, PATH_COLOR, "Complete Path")
 
+            # 记录规划路径到录制数据（如果正在录制）
+            if self.recorder.is_recording:
+                self.recorder.record_planned_path(optimized_path)
+
             # 添加任务点标记
             self._add_point_markers(object_position, point_a, point_b)
 
@@ -941,7 +945,30 @@ class MainWindow:
         if self.player.start_playback():
             self.play_btn.config(text="Stop", command=self.stop_playback)
             self.pause_play_btn.config(state=tk.NORMAL)
-            self.update_status("开始回放录制")
+
+            # 显示录制的路径（如果存在）
+            planned_path = self.player.get_planned_path()
+            if planned_path:
+                # 清除旧的路径可视化
+                if hasattr(self, 'path_visualization'):
+                    self.path_visualization.clear_all_paths()
+                # 显示录制的规划路径
+                self._visualize_path_segment(planned_path, [0.2, 0.5, 0.2], "Recorded Path")
+
+                # 重建任务点标记（从录制元数据）
+                metadata = self.player.get_recording_metadata()
+                if metadata and 'task_points' in metadata:
+                    task_points = metadata['task_points']
+                    object_pos = task_points.get('transport_object', {}).get('initial_position')
+                    point_a = task_points.get('point_a')
+                    point_b = task_points.get('point_b')
+
+                    if object_pos and point_a and point_b:
+                        self._add_point_markers(object_pos, point_a, point_b)
+
+                self.update_status("开始回放录制（已显示规划路径）")
+            else:
+                self.update_status("开始回放录制（无路径数据）")
 
             # 开始回放循环
             self._playback_loop()

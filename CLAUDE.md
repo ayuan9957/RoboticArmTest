@@ -398,10 +398,11 @@ self.arm_controller.set_joint_positions(saved_joint_positions)
 - **Play/Pause** - 控制回放播放
 
 ### 技术特性
-- **自动录制**：执行三阶段任务时自动记录每帧数据
+- **自动录制**：执行三阶段任务时自动记录每帧数据和规划路径
 - **智能保存**：文件自动以时间戳命名（`simulation_recording_YYYYMMDD_HHMMSS.json`）
-- **无侵入设计**：完全独立模块，对原有功能零影响
-- **数据完整性**：记录完整的机械臂状态、物体位置和系统配置
+- **完整回放**：回放时显示原始规划路径（暗绿色）和任务点标记
+- **精确重现**：机械臂按录制的关节位置精确回放
+- **数据完整性**：记录完整的机械臂状态、物体位置、规划路径和系统配置
 
 ### 数据格式
 ```json
@@ -419,6 +420,10 @@ self.arm_controller.set_joint_positions(saved_joint_positions)
       "object_position": [...]
     }
   ],
+  "path_data": {
+    "planned_path": [[...], [...], ...],
+    "executed_path": []
+  },
   "events": [...]
 }
 ```

@@ -48,9 +48,9 @@
   "task_points": {
     "point_A": {
       "position": [
+        0.0,
         0.5,
-        0.5,
-        0.8
+        0.5
       ],
       "description": "取物点，与机械臂同侧"
     },
@@ -58,14 +58,14 @@
       "position": [
         0.5,
         -0.3,
-        0.8
+        0.3
       ],
       "description": "目标点，墙体另一侧"
     }
   },
   "transport_object": {
     "initial_position": [
-      0.6,
+      1.0,
       0.5,
       0.5
     ],
