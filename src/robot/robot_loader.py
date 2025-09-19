@@ -26,13 +26,19 @@ class RobotLoader:
         
     def load_robot(self) -> int:
         """Load robot URDF model into pybullet simulation"""
-        # Clear any existing robot
+        # 如果已有机器人，先检查是否存在再删除
         if self.robot_id is not None:
             try:
+                # 检查机器人是否仍然存在于仿真中
+                p.getBodyInfo(self.robot_id, physicsClientId=self.physics_client)
+                # 如果没有异常，说明机器人存在，可以安全删除
                 p.removeBody(self.robot_id, physicsClientId=self.physics_client)
             except:
-                pass  # Robot might already be removed
-            self.robot_id = None
+                # 机器人不存在或已被删除，跳过
+                pass
+            finally:
+                # 重置机器人ID状态
+                self.robot_id = None
         
         model_path = self.robot_config['model_path']
         
@@ -196,9 +202,9 @@ class RobotLoader:
         # Set joint positions with adequate force (use URDF max_force if available; fallback to config)
         try:
             exec_cfg = self.config_loader.get_full_config()['path_planning']['execution']
-            default_force = float(exec_cfg.get('motor_max_force', 150.0))
+            default_force = float(exec_cfg.get('motor_max_force'))
         except Exception:
-            default_force = 150.0
+            raise ValueError("Config missing required 'path_planning.execution.motor_max_force' setting")
 
         for i, joint_index in enumerate(self.joint_indices):
             force = float(self.joint_info[joint_index].get('max_force', 0.0) or 0.0)

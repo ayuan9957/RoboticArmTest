@@ -1,5 +1,6 @@
 import json
 import os
+from pathlib import Path
 from typing import Dict, Any, Optional
 
 # 配置验证常量
@@ -16,7 +17,12 @@ class ConfigLoader:
     
     def __init__(self, config_path: str = "config.json"):
         if self._config is None:
-            self.config_path = config_path
+            # Normalize config path: if relative, resolve against project root (main.py directory)
+            project_root = Path(__file__).resolve().parents[1]  # .../RoboticArmTest
+            cfg_path = Path(config_path)
+            if not cfg_path.is_absolute():
+                cfg_path = (project_root / cfg_path).resolve()
+            self.config_path = str(cfg_path)
             self.load_config()
             self.validate_config()
     
@@ -27,6 +33,17 @@ class ConfigLoader:
         try:
             with open(self.config_path, 'r', encoding='utf-8') as f:
                 self._config = json.load(f)
+                # Normalize paths that may be relative in config: resolve relative to config file dir
+                cfg_dir = Path(self.config_path).parent
+                robot_cfg = self._config.get('robot', {})
+                model_path = robot_cfg.get('model_path')
+                if isinstance(model_path, str) and model_path:
+                    mp = Path(model_path)
+                    if not mp.is_absolute():
+                        robot_cfg['model_path'] = str((cfg_dir / mp).resolve())
+                    else:
+                        robot_cfg['model_path'] = str(mp)
+                self._config['robot'] = robot_cfg
         except json.JSONDecodeError as e:
             raise ValueError(f"Invalid JSON format in config file: {e}")
         except Exception as e:

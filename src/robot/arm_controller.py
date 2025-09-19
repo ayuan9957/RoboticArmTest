@@ -46,14 +46,19 @@ class ArmController:
             self.robot_loader = RobotLoader(self.config_loader, self.physics_client)
             robot_id = self.robot_loader.load_robot()
 
-            # Store home position from config or use zeros
+            # Store home position from config or use safe default positions
             num_joints = self.robot_loader.get_dof()
             robot_config = self.config_loader.get_robot_config()
-            self.home_position = robot_config.get('initial_joint_positions', [0.0] * num_joints)
+            
+            # Use safe default positions for UR5 instead of all zeros
+            # These positions avoid self-collision and are mechanically safe
+            safe_default_positions = [0.0, -1.57, 1.57, -1.57, -1.57, 0.0]  # UR5 safe home position
+            
+            self.home_position = robot_config.get('initial_joint_positions', safe_default_positions[:num_joints])
 
             # Ensure home position length matches DOF
             if len(self.home_position) != num_joints:
-                self.home_position = [0.0] * num_joints
+                self.home_position = safe_default_positions[:num_joints] if num_joints <= len(safe_default_positions) else [0.0] * num_joints
             
             self.is_initialized = True
             

@@ -27,6 +27,7 @@ env/
 ENV/
 .venv/
 .env/
+myenv/
 
 # IDEs
 .vscode/
@@ -61,3 +62,10 @@ logs/
 # Temporary files
 *.tmp
 *.temp
+
+# Simulation recordings
+simulation_recording_*.json
+
+# Development tools
+.claude/
+.codebuddy/

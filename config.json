@@ -1,6 +1,6 @@
 {
   "robot": {
-    "model_path": "models/manual_robot.urdf",
+    "model_path": "C:/Users/27228/Desktop/UR5/urdf/ur5.urdf",
     "base_position": [
       0.0,
       1.6,
@@ -15,7 +15,7 @@
   "wall": {
     "position": [
       0.0,
-      0.0,
+      1.2,
       0.0
     ],
     "dimensions": {
@@ -37,36 +37,36 @@
     "position_relative_to_wall": [
       0.0,
       0.0,
-      0.0
+      -0.5
     ],
     "dimensions": {
-      "width": 2.0,
-      "height": 2.0
+      "width": 1.1,
+      "height": 0.6
     },
     "shape": "rectangle"
   },
   "task_points": {
     "point_A": {
       "position": [
-        0.0,
-        0.5,
+        -0.6,
+        1.5,
         0.5
       ],
       "description": "取物点，与机械臂同侧"
     },
     "point_B": {
       "position": [
-        0.5,
-        -0.3,
-        0.3
+        0.0,
+        1.2,
+        0.8
       ],
       "description": "目标点，墙体另一侧"
     }
   },
   "transport_object": {
     "initial_position": [
-      1.0,
-      0.5,
+      0.6,
+      1.7,
       0.5
     ],
     "dimensions": {
@@ -98,12 +98,30 @@
   "path_planning": {
     "collision": {
       "check_resolution": 0.05,
-      "safety_margin": 0.05
+      "safety_margin": 0.01
     },
     "execution": {
       "velocity_scaling": 1.0,
       "position_tolerance": 0.02,
       "motor_max_force": 150.0
     }
+  },
+  "ai_rrt_star": {
+    "collision_tolerant_mode": false,
+    "collision_penalty_weight": 10.0,
+    "max_iterations": 5000,
+    "goal_tolerance": 0.1,
+    "step_size": 0.1,
+    "rewire_radius": 0.5
+  },
+  "visualization": {
+    "collision_marker_size": 0.02,
+    "path_line_width": 3.0,
+    "show_collision_details": true
+  },
+  "execution": {
+    "real_time_collision_check": true,
+    "stop_on_collision": true,
+    "collision_check_frequency": 1
   }
 }

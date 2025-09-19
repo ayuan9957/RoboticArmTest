@@ -3,6 +3,9 @@ import pybullet_data
 from typing import Dict, List, Any, Optional, Tuple
 from ..config_loader import ConfigLoader
 
+# 任务标记参数常量
+TASK_MARKER_RADIUS = 0.05  # 任务标记球体半径（米）
+
 
 class Environment:
     def __init__(self, config_loader: ConfigLoader, physics_client: int):
@@ -358,7 +361,7 @@ class Environment:
         # Create point A marker (green sphere) - NO COLLISION
         a_visual = p.createVisualShape(
             p.GEOM_SPHERE,
-            radius=0.05,
+            radius=TASK_MARKER_RADIUS,
             rgbaColor=[0.0, 1.0, 0.0, 0.8],  # Semi-transparent green
             physicsClientId=self.physics_client
         )
@@ -374,7 +377,7 @@ class Environment:
         # Create point B marker (red sphere) - NO COLLISION
         b_visual = p.createVisualShape(
             p.GEOM_SPHERE,
-            radius=0.05,
+            radius=TASK_MARKER_RADIUS,
             rgbaColor=[1.0, 0.0, 0.0, 0.8],  # Semi-transparent red
             physicsClientId=self.physics_client
         )
@@ -390,10 +393,38 @@ class Environment:
         return self.task_marker_ids
     
     def reset_environment(self) -> None:
-        """Reset environment to initial state"""
+        """Reset environment to initial state - restore to program startup state"""
+        # 重新加载配置文件，确保使用最新的配置
+        self.config_loader = ConfigLoader()
+        
+        # 更新所有配置到初始状态
+        self.wall_config = self.config_loader.get_wall_config()
+        self.hole_config = self.config_loader.get_hole_config()
+        self.transport_object_config = self.config_loader.get_transport_object_config()
+        self.simulation_config = self.config_loader.get_simulation_config()
+        
+        # 清理现有环境对象
+        self.cleanup()
+        
+        # 重新设置环境到初始状态
+        self.setup_environment()
+        
+        # 重置运输物体到初始位置（如果存在）
         if self.transport_object_id is not None:
             initial_pos = self.transport_object_config['initial_position']
-            self.set_transport_object_pose(initial_pos)
+            p.resetBasePositionAndOrientation(
+                self.transport_object_id,
+                initial_pos,
+                [0, 0, 0, 1],  # 初始姿态（无旋转）
+                physicsClientId=self.physics_client
+            )
+            # 重置物体速度为零
+            p.resetBaseVelocity(
+                self.transport_object_id,
+                [0, 0, 0],  # 线速度
+                [0, 0, 0],  # 角速度
+                physicsClientId=self.physics_client
+            )
     
     
     def cleanup(self) -> None:
@@ -414,6 +445,17 @@ class Environment:
         
         for obj_id in objects_to_remove:
             try:
-                p.removeBody(obj_id, physicsClientId=self.physics_client)
+                # 检查物体是否仍然存在于仿真中
+                try:
+                    p.getBodyInfo(obj_id, physicsClientId=self.physics_client)
+                    # 如果没有异常，说明物体存在，可以安全删除
+                    p.removeBody(obj_id, physicsClientId=self.physics_client)
+                except:
+                    # 物体不存在或已被删除，跳过
+                    pass
             except:
                 pass  # Object might already be removed
+        
+        # 重置ID状态
+        self.transport_object_id = None
+        self.ground_plane_id = None
